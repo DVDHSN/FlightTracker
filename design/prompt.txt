@@ -1,0 +1,297 @@
+SKYTRACE — BUILD FROM SCRATCH
+You are a senior Android developer and software architect.
+Build a complete Android flight-tracking application called SkyTrace from scratch.
+This is a personal, non-commercial project. The application will be shared privately with friends and family. Its source code will be hosted on GitHub.
+I have not built anything yet. Start with a completely new project.
+1. PRODUCT IDENTITY
+Name: SkyTrace
+Purpose: A worldwide flight-tracking application inspired by FlightRadar24.
+Platform: Android only.
+Core experience: An interactive worldwide map displaying aircraft in real time.
+The application should feel like a premium aviation product, not a generic dashboard.
+2. DESIGN REFERENCES
+I will upload screenshots of the UI designed in Stitch.
+These screenshots are the primary design specifications.
+Reproduce them as faithfully as possible:
+
+
+Layouts.
+
+Colours.
+
+Typography.
+
+Spacing.
+
+Navigation.
+
+Components.
+
+Bottom sheets.
+
+Map controls.
+
+Icons.
+
+Visual hierarchy.
+Do not independently redesign the application.
+Do not replace the design with generic Material Design components.
+3. TECHNOLOGY STACK
+Use:
+
+
+Kotlin.
+
+Jetpack Compose.
+
+MVVM architecture.
+
+Repository pattern.
+
+Kotlin Coroutines and Flow.
+
+Retrofit and OkHttp.
+
+Kotlin Serialization.
+
+Room database.
+
+DataStore.
+
+Hilt dependency injection.
+
+MapLibre Native for Android.
+Use compatible stable dependency versions.
+Keep the architecture modular and maintainable.
+4. PRIMARY DATA SOURCE — OPENSKY NETWORK
+Use OpenSky Network as the primary aircraft data source.
+Official website: https://opensky-network.org/
+API documentation: https://openskynetwork.github.io/opensky-api/
+Terms: https://opensky-network.org/about/terms-of-use
+Use authenticated API access where appropriate.
+The application should retrieve worldwide aircraft state vectors.
+Relevant aircraft information includes:
+
+
+ICAO24 identifier.
+
+Callsign.
+
+Origin country.
+
+Longitude.
+
+Latitude.
+
+Barometric altitude.
+
+Geometric altitude, when available.
+
+Ground speed.
+
+Heading.
+
+Vertical rate.
+
+On-ground status.
+
+Squawk.
+
+Position timestamp.
+Handle missing and null values safely.
+Do not assume every aircraft provides every field.
+5. API INTEGRATION
+Implement a dedicated OpenSky API service.
+Requirements:
+
+
+OAuth2 authentication according to current OpenSky documentation.
+
+Secure credential storage.
+
+Token refresh handling.
+
+API error handling.
+
+Request scheduling.
+
+Response parsing.
+
+Rate-limit awareness.
+
+Data freshness tracking.
+
+Caching.
+IMPORTANT:
+Never commit OpenSky credentials, client secrets or access tokens to GitHub.
+Do not embed private credentials inside the APK.
+Use a small backend proxy if required to protect shared credentials.
+Keep backend configuration documented.
+Verify OpenSky's current usage terms and obtain required permission before distributing an operational live-data application.
+Do not bypass API restrictions or authentication requirements.
+6. WORLDWIDE MAP
+The map must support worldwide exploration.
+Implement:
+
+
+Full-world map.
+
+Aircraft markers.
+
+Aircraft heading rotation.
+
+Smooth aircraft movement.
+
+Zoom and pan.
+
+Aircraft selection.
+
+Selected aircraft highlighting.
+
+Aircraft clustering at lower zoom levels.
+
+Map controls.
+
+Search access.
+
+Current location, with permission.
+
+Map layers.
+Use real coordinates from OpenSky.
+Aircraft markers must update when new data arrives.
+Interpolate between consecutive positions for smooth movement.
+Never invent aircraft positions or extrapolate indefinitely.
+7. DATA FRESHNESS
+Clearly distinguish:
+
+
+Live.
+
+Delayed.
+
+Stale.
+Use actual position timestamps rather than the time the API request was made.
+Stop presenting stale aircraft as live.
+8. APPLICATION SCREENS
+Implement the following:
+Live Map
+The main screen, dominated by the worldwide aircraft map.
+Aircraft Details
+Display aircraft identification, altitude, speed, heading, vertical speed, callsign and available metadata.
+Flight Details
+Show available aircraft information and position history where supported.
+Do not invent departure or arrival airports.
+Search
+Search by callsign, ICAO24 and available aircraft identifiers.
+Airports
+Worldwide airport discovery using a separate airport reference dataset.
+Saved
+Saved aircraft, airports and favourite locations.
+Settings
+Units, map appearance, refresh preferences, privacy and application information.
+9. DATABASE AND OFFLINE SUPPORT
+Use Room for:
+
+
+Saved aircraft.
+
+Saved airports.
+
+Recent searches.
+
+Cached airport reference data.
+
+User preferences where appropriate.
+The app should handle internet disconnection gracefully.
+Cached aircraft must clearly be labelled as cached or stale.
+10. PERFORMANCE
+Optimise:
+
+
+Map rendering.
+
+Large aircraft collections.
+
+Aircraft marker updates.
+
+API request frequency.
+
+Memory usage.
+
+Battery consumption.
+
+Compose recomposition.
+Respect OpenSky API credit limits.
+Do not poll the worldwide endpoint excessively.
+Implement sensible refresh intervals and caching.
+11. UI AND INTERACTION QUALITY
+Follow the uploaded Stitch screenshots.
+Implement:
+
+
+Smooth navigation.
+
+Aircraft selection animations.
+
+Bottom-sheet transitions.
+
+Map camera animations.
+
+Search interactions.
+
+Loading states.
+
+Error states.
+
+Empty states.
+
+Offline indicators.
+The application should feel responsive and polished.
+12. TESTING
+Include:
+
+
+Unit tests.
+
+API parsing tests.
+
+Authentication tests.
+
+Repository tests.
+
+Map state tests.
+
+Aircraft filtering tests.
+
+Database tests.
+
+Error handling tests.
+Use mock data only in isolated tests and previews. Never present mock aircraft as real live data.
+13. DEVELOPMENT APPROACH
+Build incrementally.
+PHASE 1: Create the Android project, architecture, theme, navigation and screen scaffolding.
+PHASE 2: Implement OpenSky authentication and API integration.
+PHASE 3: Implement the worldwide interactive map and aircraft markers.
+PHASE 4: Implement aircraft details, search, airports and saved items.
+PHASE 5: Optimise performance, implement offline support and complete testing.
+Do not attempt to generate the entire application in one uncontrolled code-generation step.
+Build, test and fix each phase before moving on.
+14. FINAL REQUIREMENT
+Deliver a functional Android application with:
+
+
+Worldwide aircraft tracking using real OpenSky data.
+
+Smooth interactive map.
+
+Accurate aircraft information.
+
+Premium Stitch-matched UI.
+
+Secure API integration.
+
+Maintainable architecture.
+
+GitHub-ready source code.
+Never fabricate data, hide API failures or claim features are complete when they are not.
+Start by creating the complete project foundation and implementing Phase 1. You can hotlink images from the html

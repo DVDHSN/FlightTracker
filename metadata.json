@@ -1,0 +1,6 @@
+{
+  "name": "SkyTrace",
+  "description": "Worldwide live flight radar tracking, aircraft telemetry, and airport discovery powered by OpenSky Network.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

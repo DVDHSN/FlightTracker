@@ -1,0 +1,42 @@
+<resources>
+    <string name="app_name">SkyTrace</string>
+    <string name="nav_map">Map</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_airports">Airports</string>
+    <string name="nav_saved">Saved</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="search_placeholder">Search flight, airline, or airport…</string>
+    <string name="map_layers_title">MAP LAYERS</string>
+    <string name="layer_flight_trails">Flight trails</string>
+    <string name="layer_distance_rings">Distance rings</string>
+    <string name="layer_flight_labels">Flight labels</string>
+    <string name="action_inspect">Inspect</string>
+    <string name="action_follow">Follow</string>
+    <string name="action_following">Following</string>
+    <string name="action_flight_details">Flight Details</string>
+    <string name="action_show_on_map">Show on Live Map</string>
+    <string name="action_view_on_map">View on Map</string>
+    <string name="action_clear">Clear</string>
+
+    <string name="label_altitude">ALTITUDE</string>
+    <string name="label_speed">SPEED</string>
+    <string name="label_heading">HEADING</string>
+    <string name="label_vertical_rate">CLIMB / DESCENT</string>
+    <string name="label_aircraft">AIRCRAFT</string>
+    <string name="label_updated">UPDATED</string>
+    <string name="label_overhead_now">OVERHEAD NOW</string>
+    <string name="label_recent">RECENT</string>
+    <string name="label_live_matches">LIVE FLIGHTS &amp; AIRPORTS</string>
+    <string name="label_nearest_hub">NEAREST HUB</string>
+    <string name="label_nearby_airports">NEARBY AIRPORTS</string>
+    <string name="label_tracked_flights">TRACKED FLIGHTS</string>
+    <string name="label_saved_airports">SAVED AIRPORTS</string>
+    <string name="label_saved_regions">SAVED REGIONS</string>
+    <string name="label_recently_viewed">RECENTLY VIEWED</string>
+    <string name="label_units">UNITS</string>
+    <string name="label_map_display">MAP DISPLAY</string>
+
+    <string name="route_unavailable_notice">Origin, destination, and schedule are unavailable from live ADS-B telemetry for this flight. Live position and altitude are still updating.</string>
+    <string name="widget_description">Live SkyTrace radar traffic count and closest overhead flight.</string>
+</resources>

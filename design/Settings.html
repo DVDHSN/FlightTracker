@@ -1,0 +1,292 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SkyTrace — Settings</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="7a7197870287810f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FAFAFA',
+        'on-primary': '#09090B',
+        'primary-container': '#FAFAFA',
+        'on-primary-container': '#09090B',
+        'secondary': '#FF4D2E',
+        'on-secondary': '#09090B',
+        'secondary-container': '#FF4D2E',
+        'on-secondary-container': '#09090B',
+        'tertiary': '#A1A1AA',
+        'on-tertiary': '#09090B',
+        'tertiary-container': '#27272A',
+        'on-tertiary-container': '#FAFAFA',
+        'error': '#FF4D2E',
+        'on-error': '#09090B',
+        'error-container': '#7F1D1D',
+        'on-error-container': '#FEE2E2',
+        'background': '#09090B',
+        'on-background': '#FAFAFA',
+        'surface': '#09090B',
+        'surface-dim': '#09090B',
+        'surface-bright': '#27272A',
+        'surface-container-lowest': '#09090B',
+        'surface-container-low': '#111114',
+        'surface-container': '#16161A',
+        'surface-container-high': '#202026',
+        'surface-container-highest': '#27272A',
+        'on-surface': '#FAFAFA',
+        'surface-variant': '#27272A',
+        'on-surface-variant': '#A1A1AA',
+        'outline': '#9CA3AF',
+        'outline-variant': '#27272A',
+        'inverse-surface': '#FAFAFA',
+        'inverse-on-surface': '#09090B',
+        'inverse-primary': '#09090B',
+        'shadow': '#000000',
+        'scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-2xs': '4px',
+        'gutter-xs': '8px',
+        'gutter-sm': '12px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Mona Sans"', 'sans-serif'],
+        'headline': ['"Mona Sans"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '500' }],
+        'mono-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'sheet-expand': '260ms',
+        'sheet-collapse': '180ms',
+        'marker-select': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'sheet-expand': '0ms',
+        'sheet-collapse': '0ms',
+        'marker-select': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-expand': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'sheet-collapse': 'cubic-bezier(0.3, 0, 1, 1)',
+        'marker-select': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&amp;family=Mona+Sans:wght@500;600;700&amp;family=Red+Hat+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen w-full max-w-[390px] mx-auto bg-surface flex flex-col justify-between">
+
+    <!-- HEADER -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-sm bg-surface-container-low border-b border-outline-variant flex flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between text-on-surface-variant px-gutter-2xs">
+        <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">13:10</span>
+        <div class="flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">signal_cellular_alt</span>
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">wifi</span>
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">battery_5_bar</span>
+        </div>
+      </div>
+      <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Settings</h1>
+    </header>
+
+    <!-- SETTINGS GROUPS -->
+    <main class="flex-1 px-page-margin py-gutter-md flex flex-col gap-gutter-md">
+
+      <!-- Live Map Preview Card -->
+      <section aria-label="Map preview" class="rounded-lg bg-surface-container border border-outline-variant overflow-hidden">
+        <div class="relative h-24 w-full bg-surface-container-lowest">
+          <svg viewBox="0 0 358 96" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect width="358" height="96" fill="#09090B"></rect>
+            <g id="preview-rings">
+              <circle cx="179" cy="48" r="34" fill="none" stroke="#27272A" stroke-width="1" stroke-dasharray="3 3"></circle>
+              <circle cx="179" cy="48" r="68" fill="none" stroke="#18181B" stroke-width="1"></circle>
+            </g>
+            <path d="M90,68 L179,48" fill="none" stroke="#FF4D2E" stroke-width="2" stroke-linecap="round"></path>
+            <g transform="translate(179, 48)">
+              <circle r="11" fill="#FF4D2E" opacity="0.22"></circle>
+              <g transform="rotate(75)">
+                <path d="M0,-8 L1.8,-2.5 L7,0.8 L7,2.4 L1.8,1.2 L1.8,5.5 L3.8,7.2 L3.8,8.5 L0,7.6 L-3.8,8.5 L-3.8,7.2 L-1.8,5.5 L-1.8,1.2 L-7,2.4 L-7,0.8 L-1.8,-2.5 Z" fill="#FF4D2E"></path>
+              </g>
+              <text id="preview-label" x="14" y="4" fill="#FAFAFA" font-family="Red Hat Mono, monospace" font-size="10" font-weight="600">BAW117</text>
+            </g>
+          </svg>
+        </div>
+        <div class="px-gutter-md py-gutter-sm flex items-center justify-between border-t border-outline-variant">
+          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Live map preview</span>
+          <span class="font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">Monochrome</span>
+        </div>
+      </section>
+
+      <!-- Measurement Units (Tactile Segmented Controls) -->
+      <section aria-label="Measurement units" class="flex flex-col gap-gutter-xs">
+        <h2 class="font-label text-label-md text-outline" data-design-text-token="label-md">UNITS</h2>
+        <div class="rounded-md bg-surface-container border border-outline-variant p-gutter-sm flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Altitude</span>
+            <div class="inline-flex rounded-sm bg-surface-container-lowest p-0.5 border border-outline-variant">
+              <button type="button" class="unit-btn px-gutter-sm py-1 rounded-sm bg-primary-container text-on-primary-container font-mono text-mono-sm">ft</button>
+              <button type="button" class="unit-btn px-gutter-sm py-1 rounded-sm text-on-surface-variant font-mono text-mono-sm">m</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Speed</span>
+            <div class="inline-flex rounded-sm bg-surface-container-lowest p-0.5 border border-outline-variant">
+              <button type="button" class="unit-btn px-gutter-sm py-1 rounded-sm bg-primary-container text-on-primary-container font-mono text-mono-sm">kts</button>
+              <button type="button" class="unit-btn px-gutter-sm py-1 rounded-sm text-on-surface-variant font-mono text-mono-sm">km/h</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Distance</span>
+            <div class="inline-flex rounded-sm bg-surface-container-lowest p-0.5 border border-outline-variant">
+              <button type="button" class="unit-btn px-gutter-sm py-1 rounded-sm bg-primary-container text-on-primary-container font-mono text-mono-sm">nm</button>
+              <button type="button" class="unit-btn px-gutter-sm py-1 rounded-sm text-on-surface-variant font-mono text-mono-sm">km</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Map & Display Toggles -->
+      <section aria-label="Map display options" class="flex flex-col gap-gutter-xs">
+        <h2 class="font-label text-label-md text-outline" data-design-text-token="label-md">MAP DISPLAY</h2>
+        <div class="grid grid-cols-1 gap-gutter-xs">
+          <div class="rounded-md bg-surface-container border border-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between min-h-[56px]">
+            <div class="flex flex-col">
+              <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Flight Labels</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Show callsigns on the map</span>
+            </div>
+            <button type="button" id="toggle-labels" role="switch" aria-checked="true" aria-label="Toggle flight labels" class="toggle-switch w-11 h-6 rounded-full bg-primary-container p-0.5 flex items-center justify-end">
+              <span class="w-5 h-5 rounded-full bg-on-primary-container"></span>
+            </button>
+          </div>
+
+          <div class="rounded-md bg-surface-container border border-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between min-h-[56px]">
+            <div class="flex flex-col">
+              <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Distance Rings</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Show range rings around your location</span>
+            </div>
+            <button type="button" id="toggle-rings" role="switch" aria-checked="true" aria-label="Toggle distance rings" class="toggle-switch w-11 h-6 rounded-full bg-primary-container p-0.5 flex items-center justify-end">
+              <span class="w-5 h-5 rounded-full bg-on-primary-container"></span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- About & Refresh -->
+      <section aria-label="App info" class="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex items-center justify-between">
+        <div>
+          <span class="font-headline text-title-md text-on-surface block" data-design-text-token="title-md">SkyTrace</span>
+          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Updates every 2s · Privacy &amp; Terms</span>
+        </div>
+        <span class="font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">v2.4.0</span>
+      </section>
+    </main>
+
+    <!-- SHARED ANDROID BOTTOM NAVIGATION SHELL -->
+    <nav aria-label="Primary navigation" class="bg-surface-container-low border-t border-outline-variant px-gutter-xs pt-gutter-xs pb-gutter-sm">
+      <ul class="grid grid-cols-5 gap-1">
+        <li>
+          <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface rounded-md">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">radar</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Map</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface rounded-md">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">search</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Search</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface rounded-md">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">local_airport</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Airports</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface rounded-md">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">bookmark</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Saved</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-primary rounded-md">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">settings</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Settings</span>
+          </a>
+        </li>
+      </ul>
+      <div class="w-28 h-1 rounded-full bg-outline-variant mx-auto mt-gutter-xs" aria-hidden="true"></div>
+    </nav>
+  </div>
+
+  <script>
+    document.querySelectorAll('.toggle-switch').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var checked = btn.getAttribute('aria-checked') === 'true';
+        btn.setAttribute('aria-checked', String(!checked));
+        if (checked) {
+          btn.className = 'toggle-switch w-11 h-6 rounded-full bg-surface-container-highest border border-outline-variant p-0.5 flex items-center justify-start';
+          btn.firstElementChild.className = 'w-5 h-5 rounded-full bg-outline';
+        } else {
+          btn.className = 'toggle-switch w-11 h-6 rounded-full bg-primary-container p-0.5 flex items-center justify-end';
+          btn.firstElementChild.className = 'w-5 h-5 rounded-full bg-on-primary-container';
+        }
+        if (btn.id === 'toggle-labels') {
+          document.getElementById('preview-label').style.display = checked ? 'none' : 'block';
+        }
+        if (btn.id === 'toggle-rings') {
+          document.getElementById('preview-rings').style.display = checked ? 'none' : 'block';
+        }
+      });
+    });
+  </script>
+
+
+</body></html>

@@ -1,0 +1,359 @@
+package com.example.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.LocalAirport
+import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.LocalAirport
+import androidx.compose.material.icons.outlined.Radar
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.domain.model.DataFreshness
+import com.example.ui.theme.OnPrimaryObsidian
+import com.example.ui.theme.OnSurfaceVariantZinc
+import com.example.ui.theme.OutlineSilver
+import com.example.ui.theme.OutlineVariantBorder
+import com.example.ui.theme.PrimaryWhite
+import com.example.ui.theme.SignalOrange
+import com.example.ui.theme.SkyTraceMonoStyles
+import com.example.ui.theme.SurfaceContainer
+import com.example.ui.theme.SurfaceContainerHigh
+import com.example.ui.theme.SurfaceContainerLow
+
+enum class TopLevelTab(
+    val route: String,
+    val label: String,
+    val filledIcon: ImageVector,
+    val outlinedIcon: ImageVector,
+    val testTag: String
+) {
+    MAP("live_map", "Map", Icons.Filled.Radar, Icons.Outlined.Radar, "nav_tab_map"),
+    SEARCH("search", "Search", Icons.Filled.Search, Icons.Outlined.Search, "nav_tab_search"),
+    AIRPORTS("airports", "Airports", Icons.Filled.LocalAirport, Icons.Outlined.LocalAirport, "nav_tab_airports"),
+    SAVED("saved", "Saved", Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder, "nav_tab_saved"),
+    SETTINGS("settings", "Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_tab_settings")
+}
+
+@Composable
+fun SkyTraceBottomNavBar(
+    currentTab: TopLevelTab,
+    onSelectTab: (TopLevelTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(SurfaceContainerLow)
+    ) {
+        HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            TopLevelTab.entries.forEach { tab ->
+                val selected = tab == currentTab
+                val contentColor by animateColorAsState(
+                    targetValue = if (selected) PrimaryWhite else OnSurfaceVariantZinc,
+                    label = "nav_color"
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSelectTab(tab) }
+                        .testTag(tab.testTag),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = if (selected) tab.filledIcon else tab.outlinedIcon,
+                        contentDescription = tab.label,
+                        tint = contentColor,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SkyTraceSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    activeBorder: Boolean = false,
+    onSubmit: () -> Unit = {},
+    trailingContent: (@Composable RowScope.() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val borderColor = if (activeBorder || value.isNotEmpty()) PrimaryWhite else OutlineVariantBorder
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = SurfaceContainer,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = null,
+                tint = if (activeBorder) PrimaryWhite else OnSurfaceVariantZinc,
+                modifier = Modifier.size(20.dp)
+            )
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = OutlineSilver,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = PrimaryWhite),
+                    cursorBrush = SolidColor(PrimaryWhite),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (trailingContent != null) {
+                trailingContent()
+            }
+        }
+    }
+}
+
+@Composable
+fun FilterChipPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .height(36.dp)
+            .testTag(testTag),
+        shape = RoundedCornerShape(999.dp),
+        color = if (selected) PrimaryWhite else SurfaceContainer,
+        border = if (selected) null else BorderStroke(1.dp, OutlineVariantBorder),
+        onClick = onClick
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) OnPrimaryObsidian else OnSurfaceVariantZinc,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+fun LiveSignalDot(
+    isLive: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(8.dp)
+            .clip(CircleShape)
+            .background(if (isLive) SignalOrange else OutlineVariantBorder)
+    )
+}
+
+@Composable
+fun FreshnessTag(
+    freshness: DataFreshness,
+    modifier: Modifier = Modifier
+) {
+    val (label, color) = when (freshness) {
+        DataFreshness.LIVE -> "LIVE" to SignalOrange
+        DataFreshness.DELAYED -> "DELAYED" to OutlineSilver
+        DataFreshness.STALE -> "STALE" to OnSurfaceVariantZinc
+        DataFreshness.CACHED -> "CACHED" to OnSurfaceVariantZinc
+    }
+    Box(
+        modifier = modifier
+            .border(1.dp, OutlineVariantBorder, RoundedCornerShape(4.dp))
+            .background(SurfaceContainerHigh, RoundedCornerShape(4.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = label,
+            style = SkyTraceMonoStyles.MonoSmall,
+            color = color
+        )
+    }
+}
+
+@Composable
+fun PrimaryActionButton(
+    text: String,
+    onClick: () -> Unit,
+    testTag: String,
+    leadingIcon: ImageVector? = null,
+    trailingIcon: ImageVector? = null,
+    minHeightDp: Int = 48,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .height(minHeightDp.dp)
+            .testTag(testTag),
+        shape = RoundedCornerShape(12.dp),
+        color = PrimaryWhite,
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = OnPrimaryObsidian,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = OnPrimaryObsidian,
+                maxLines = 1
+            )
+            if (trailingIcon != null) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(
+                    imageVector = trailingIcon,
+                    contentDescription = null,
+                    tint = OnPrimaryObsidian,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SecondaryActionButton(
+    text: String,
+    onClick: () -> Unit,
+    testTag: String,
+    leadingIcon: ImageVector? = null,
+    isActive: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .height(48.dp)
+            .testTag(testTag),
+        shape = RoundedCornerShape(12.dp),
+        color = if (isActive) SignalOrange.copy(alpha = 0.16f) else SurfaceContainerHigh,
+        border = BorderStroke(1.dp, if (isActive) SignalOrange else OutlineVariantBorder),
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = if (isActive) SignalOrange else PrimaryWhite,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (isActive) SignalOrange else PrimaryWhite,
+                maxLines = 1
+            )
+        }
+    }
+}

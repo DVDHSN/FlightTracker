@@ -1,0 +1,286 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SkyTrace — Airports</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="7a7197870287810f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FAFAFA',
+        'on-primary': '#09090B',
+        'primary-container': '#FAFAFA',
+        'on-primary-container': '#09090B',
+        'secondary': '#FF4D2E',
+        'on-secondary': '#09090B',
+        'secondary-container': '#FF4D2E',
+        'on-secondary-container': '#09090B',
+        'tertiary': '#A1A1AA',
+        'on-tertiary': '#09090B',
+        'tertiary-container': '#27272A',
+        'on-tertiary-container': '#FAFAFA',
+        'error': '#FF4D2E',
+        'on-error': '#09090B',
+        'error-container': '#7F1D1D',
+        'on-error-container': '#FEE2E2',
+        'background': '#09090B',
+        'on-background': '#FAFAFA',
+        'surface': '#09090B',
+        'surface-dim': '#09090B',
+        'surface-bright': '#27272A',
+        'surface-container-lowest': '#09090B',
+        'surface-container-low': '#111114',
+        'surface-container': '#16161A',
+        'surface-container-high': '#202026',
+        'surface-container-highest': '#27272A',
+        'on-surface': '#FAFAFA',
+        'surface-variant': '#27272A',
+        'on-surface-variant': '#A1A1AA',
+        'outline': '#9CA3AF',
+        'outline-variant': '#27272A',
+        'inverse-surface': '#FAFAFA',
+        'inverse-on-surface': '#09090B',
+        'inverse-primary': '#09090B',
+        'shadow': '#000000',
+        'scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-2xs': '4px',
+        'gutter-xs': '8px',
+        'gutter-sm': '12px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Mona Sans"', 'sans-serif'],
+        'headline': ['"Mona Sans"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '500' }],
+        'mono-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'sheet-expand': '260ms',
+        'sheet-collapse': '180ms',
+        'marker-select': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'sheet-expand': '0ms',
+        'sheet-collapse': '0ms',
+        'marker-select': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-expand': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'sheet-collapse': 'cubic-bezier(0.3, 0, 1, 1)',
+        'marker-select': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&amp;family=Mona+Sans:wght@500;600;700&amp;family=Red+Hat+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen w-full max-w-[390px] mx-auto bg-surface flex flex-col justify-between">
+
+    <!-- HEADER -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-sm bg-surface-container-low border-b border-outline-variant flex flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between text-on-surface-variant px-gutter-2xs">
+        <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">13:10</span>
+        <div class="flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">signal_cellular_alt</span>
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">wifi</span>
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">battery_5_bar</span>
+        </div>
+      </div>
+      <div class="flex items-baseline justify-between">
+        <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Airports</h1>
+        <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Near London</span>
+      </div>
+    </header>
+
+    <!-- MAIN AIRPORT DISCOVERY -->
+    <main class="flex-1 px-page-margin py-gutter-md flex flex-col gap-gutter-md">
+
+      <!-- Nearest Hub Hero with Runway & Approach Map -->
+      <section aria-label="Nearest major airport" class="flex flex-col gap-gutter-xs">
+        <h2 class="font-label text-label-md text-outline" data-design-text-token="label-md">NEAREST HUB</h2>
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-lg bg-surface-container border border-outline-variant overflow-hidden flex flex-col">
+          <!-- Mini Runway & Approach Radar Visual -->
+          <div class="relative h-28 w-full bg-surface-container-lowest border-b border-outline-variant">
+            <svg viewBox="0 0 358 112" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect width="358" height="112" fill="#09090B"></rect>
+              <circle cx="179" cy="56" r="44" fill="none" stroke="#1E1E22" stroke-width="1"></circle>
+              <circle cx="179" cy="56" r="82" fill="none" stroke="#18181B" stroke-width="1" stroke-dasharray="3 3"></circle>
+              <!-- Parallel Runways -->
+              <line x1="128" y1="48" x2="230" y2="48" stroke="#A1A1AA" stroke-width="2.5" stroke-linecap="round"></line>
+              <line x1="136" y1="64" x2="222" y2="64" stroke="#A1A1AA" stroke-width="2.5" stroke-linecap="round"></line>
+              <!-- Approach paths -->
+              <line x1="20" y1="48" x2="128" y2="48" stroke="#FF4D2E" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.7"></line>
+              <line x1="230" y1="48" x2="340" y2="48" stroke="#52525B" stroke-width="1" stroke-dasharray="3 3" opacity="0.6"></line>
+              <!-- Approaching / Departing aircraft -->
+              <circle cx="72" cy="48" r="3.5" fill="#FF4D2E"></circle>
+              <circle cx="288" cy="48" r="3" fill="#A1A1AA"></circle>
+              <circle cx="102" cy="64" r="3" fill="#FAFAFA"></circle>
+            </svg>
+            <div class="absolute top-gutter-xs right-gutter-xs px-gutter-xs py-0.5 rounded-sm bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface tabular-nums">
+              42 flights
+            </div>
+          </div>
+
+          <div class="p-gutter-md flex flex-col gap-gutter-sm">
+            <div class="flex items-start justify-between gap-gutter-xs">
+              <div>
+                <div class="flex items-center gap-gutter-xs">
+                  <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">LHR</h3>
+                  <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">EGLL</span>
+                </div>
+                <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">London Heathrow</p>
+                <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">12.4 nm away · Normal operations</p>
+              </div>
+            </div>
+
+            <footer class="flex items-center gap-gutter-xs">
+              <button type="button" class="flex-1 min-h-[44px] px-gutter-sm rounded-md bg-primary-container text-on-primary-container hover:bg-primary font-label text-label-md inline-flex items-center justify-center gap-1.5">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">radar</span>
+                <span>View on Map</span>
+              </button>
+              <button type="button" aria-label="Save LHR airport" class="w-11 h-11 rounded-md bg-surface-container-high border border-outline-variant text-on-surface hover:text-primary inline-flex items-center justify-center">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_border</span>
+              </button>
+            </footer>
+          </div>
+        </article>
+      </section>
+
+      <!-- Nearby Airports Bento Grid -->
+      <section aria-label="Nearby airports" class="flex flex-col gap-gutter-xs">
+        <h2 class="font-label text-label-md text-outline" data-design-text-token="label-md">NEARBY AIRPORTS</h2>
+        <div class="grid grid-cols-2 gap-gutter-xs">
+          <article class="rounded-md bg-surface-container border border-outline-variant p-gutter-sm flex flex-col justify-between gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">LGW</span>
+              <span class="font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">21 nm</span>
+            </div>
+            <div>
+              <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Gatwick</p>
+              <p class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">18 flights</p>
+            </div>
+          </article>
+
+          <article class="rounded-md bg-surface-container border border-outline-variant p-gutter-sm flex flex-col justify-between gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">LCY</span>
+              <span class="font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">7 nm</span>
+            </div>
+            <div>
+              <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">London City</p>
+              <p class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">6 flights</p>
+            </div>
+          </article>
+
+          <article class="rounded-md bg-surface-container border border-outline-variant p-gutter-sm flex flex-col justify-between gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">STN</span>
+              <span class="font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">31 nm</span>
+            </div>
+            <div>
+              <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Stansted</p>
+              <p class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">14 flights</p>
+            </div>
+          </article>
+
+          <article class="rounded-md bg-surface-container border border-outline-variant p-gutter-sm flex flex-col justify-between gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">LTN</span>
+              <span class="font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">24 nm</span>
+            </div>
+            <div>
+              <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Luton</p>
+              <p class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">9 flights</p>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- SHARED ANDROID BOTTOM NAVIGATION SHELL -->
+    <nav aria-label="Primary navigation" class="bg-surface-container-low border-t border-outline-variant px-gutter-xs pt-gutter-xs pb-gutter-sm">
+      <ul class="grid grid-cols-5 gap-1">
+        <li>
+          <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface rounded-md">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">radar</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Map</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface rounded-md">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">search</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Search</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-primary rounded-md">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">local_airport</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Airports</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface rounded-md">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">bookmark</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Saved</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface rounded-md">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">settings</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Settings</span>
+          </a>
+        </li>
+      </ul>
+      <div class="w-28 h-1 rounded-full bg-outline-variant mx-auto mt-gutter-xs" aria-hidden="true"></div>
+    </nav>
+  </div>
+
+
+</body></html>

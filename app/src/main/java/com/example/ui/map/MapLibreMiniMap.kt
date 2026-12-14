@@ -1,0 +1,357 @@
+package com.example.ui.map
+
+import androidx.compose.foundation.background
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.domain.model.AircraftState
+import com.example.domain.model.Airport
+import com.example.domain.model.TrackPoint
+import com.example.ui.theme.BackgroundObsidian
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
+
+private const val MINI_SRC_RINGS = "mini-rings-src"
+private const val MINI_SRC_TRAIL = "mini-trail-src"
+private const val MINI_SRC_TRAIL_FWD = "mini-trail-fwd-src"
+private const val MINI_SRC_AIRPORTS = "mini-airports-src"
+private const val MINI_SRC_AIRCRAFT = "mini-aircraft-src"
+private const val MINI_SRC_FOCUS = "mini-focus-src"
+
+private const val MINI_LYR_RINGS = "mini-rings-lyr"
+private const val MINI_LYR_TRAIL = "mini-trail-lyr"
+private const val MINI_LYR_TRAIL_FWD = "mini-trail-fwd-lyr"
+private const val MINI_LYR_AIRPORTS = "mini-airports-lyr"
+private const val MINI_LYR_AIRCRAFT_DOTS = "mini-aircraft-dots-lyr"
+private const val MINI_LYR_FOCUS = "mini-focus-lyr"
+private const val MINI_IMG_FOCUS = "mini_plane_focus"
+private const val MINI_IMG_SPEC_LOW = "mini_plane_spec_low"
+private const val MINI_IMG_SPEC_MID = "mini_plane_spec_mid"
+
+/**
+ * TextureView-backed MapLibre + OpenFreeMap mini-map for embedded cards, previews,
+ * Saved Region thumbnails, Airport approach/runway previews, Aircraft snapshot headers,
+ * and Flight Trail Playback.
+ */
+@Composable
+fun MapLibreMiniMap(
+    centerLat: Double,
+    centerLon: Double,
+    zoom: Float,
+    modifier: Modifier = Modifier,
+    focusAircraft: AircraftState? = null,
+    nearbyAircraft: List<AircraftState> = emptyList(),
+    focusAirport: Airport? = null,
+    trailPoints: List<TrackPoint> = emptyList(),
+    showRings: Boolean = true,
+    ringRadiusNm: Double = 25.0,
+    showTrail: Boolean = true,
+    showLabel: Boolean = false,
+    radarSpectrumEnabled: Boolean = false,
+    terrain3dEnabled: Boolean = false,
+    interactive: Boolean = false
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val density = LocalDensity.current
+
+    remember { MapLibre.getInstance(context.applicationContext) }
+
+    val mapView = remember {
+        val options = MapLibreMapOptions.createFromAttributes(context)
+            .textureMode(true)
+        MapView(context, options).apply {
+            onCreate(null)
+        }
+    }
+
+    var mapRef by remember { mutableStateOf<MapLibreMap?>(null) }
+    var loadedStyle by remember { mutableStateOf<Style?>(null) }
+
+    DisposableEffect(lifecycleOwner, mapView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView.onPause()
+            mapView.onStop()
+            mapView.onDestroy()
+        }
+    }
+
+    LaunchedEffect(mapView) {
+        mapView.getMapAsync { map ->
+            mapRef = map
+            map.uiSettings.apply {
+                isCompassEnabled = false
+                isLogoEnabled = false
+                isAttributionEnabled = false
+                isScrollGesturesEnabled = interactive
+                isZoomGesturesEnabled = interactive
+                isRotateGesturesEnabled = false
+                isTiltGesturesEnabled = interactive
+                isDoubleTapGesturesEnabled = interactive
+            }
+            map.cameraPosition = CameraPosition.Builder()
+                .target(LatLng(centerLat, centerLon))
+                .zoom(zoom.toDouble())
+                .tilt(if (terrain3dEnabled) 40.0 else 0.0)
+                .build()
+
+            map.setStyle(Style.Builder().fromJson(OpenFreeMapStyle.STYLE_JSON)) { style ->
+                style.addImage(MINI_IMG_FOCUS, createPlaneBitmap(density.density, 0xFFFF4D2E.toInt(), selected = true))
+                style.addImage(MINI_IMG_SPEC_LOW, createPlaneBitmap(density.density, 0xFF38BDF8.toInt(), selected = true))
+                style.addImage(MINI_IMG_SPEC_MID, createPlaneBitmap(density.density, 0xFFA78BFA.toInt(), selected = true))
+
+                style.addSource(GeoJsonSource(MINI_SRC_RINGS))
+                style.addLayer(
+                    LineLayer(MINI_LYR_RINGS, MINI_SRC_RINGS).withProperties(
+                        PropertyFactory.lineColor("#2A2A32"),
+                        PropertyFactory.lineWidth(1.0f),
+                        PropertyFactory.lineDasharray(arrayOf(3f, 3f)),
+                        PropertyFactory.lineOpacity(0.85f)
+                    )
+                )
+
+                style.addSource(GeoJsonSource(MINI_SRC_AIRPORTS))
+                style.addLayer(
+                    CircleLayer(MINI_LYR_AIRPORTS, MINI_SRC_AIRPORTS).withProperties(
+                        PropertyFactory.circleRadius(4.2f),
+                        PropertyFactory.circleColor("#09090B"),
+                        PropertyFactory.circleStrokeColor("#FAFAFA"),
+                        PropertyFactory.circleStrokeWidth(1.4f)
+                    )
+                )
+
+                style.addSource(GeoJsonSource(MINI_SRC_TRAIL))
+                style.addLayer(
+                    LineLayer(MINI_LYR_TRAIL, MINI_SRC_TRAIL).withProperties(
+                        PropertyFactory.lineColor("#FF4D2E"),
+                        PropertyFactory.lineWidth(2.0f),
+                        PropertyFactory.lineCap(Property.LINE_CAP_ROUND)
+                    )
+                )
+
+                style.addSource(GeoJsonSource(MINI_SRC_TRAIL_FWD))
+                style.addLayer(
+                    LineLayer(MINI_LYR_TRAIL_FWD, MINI_SRC_TRAIL_FWD).withProperties(
+                        PropertyFactory.lineColor("#FF4D2E"),
+                        PropertyFactory.lineWidth(1.3f),
+                        PropertyFactory.lineOpacity(0.55f),
+                        PropertyFactory.lineDasharray(arrayOf(3f, 3f))
+                    )
+                )
+
+                style.addSource(GeoJsonSource(MINI_SRC_AIRCRAFT))
+                style.addLayer(
+                    CircleLayer(MINI_LYR_AIRCRAFT_DOTS, MINI_SRC_AIRCRAFT).withProperties(
+                        PropertyFactory.circleRadius(3.2f),
+                        PropertyFactory.circleColor(Expression.get("dotColor")),
+                        PropertyFactory.circleStrokeColor("#09090B"),
+                        PropertyFactory.circleStrokeWidth(1.0f)
+                    )
+                )
+
+                style.addSource(GeoJsonSource(MINI_SRC_FOCUS))
+                style.addLayer(
+                    SymbolLayer(MINI_LYR_FOCUS, MINI_SRC_FOCUS).withProperties(
+                        PropertyFactory.iconImage(Expression.get("icon")),
+                        PropertyFactory.iconRotate(Expression.get("heading")),
+                        PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                        PropertyFactory.iconAllowOverlap(true),
+                        PropertyFactory.iconIgnorePlacement(true),
+                        PropertyFactory.iconSize(0.95f),
+                        PropertyFactory.textField(Expression.get("label")),
+                        PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+                        PropertyFactory.textSize(10f),
+                        PropertyFactory.textOffset(arrayOf(1.4f, 0f)),
+                        PropertyFactory.textAnchor(Property.TEXT_ANCHOR_LEFT),
+                        PropertyFactory.textColor("#FAFAFA"),
+                        PropertyFactory.textHaloColor("#09090B"),
+                        PropertyFactory.textHaloWidth(1.6f),
+                        PropertyFactory.textAllowOverlap(true)
+                    )
+                )
+                loadedStyle = style
+            }
+        }
+    }
+
+    LaunchedEffect(mapRef, centerLat, centerLon, zoom, terrain3dEnabled) {
+        val map = mapRef ?: return@LaunchedEffect
+        val targetPos = CameraPosition.Builder()
+            .target(LatLng(centerLat, centerLon))
+            .zoom(zoom.toDouble())
+            .tilt(if (terrain3dEnabled) 40.0 else 0.0)
+            .build()
+        map.moveCamera(CameraUpdateFactory.newCameraPosition(targetPos))
+    }
+
+    LaunchedEffect(loadedStyle, terrain3dEnabled) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        style.getLayer("buildings_3d")?.setProperties(
+            PropertyFactory.visibility(if (terrain3dEnabled) Property.VISIBLE else Property.NONE)
+        )
+    }
+
+    LaunchedEffect(
+        loadedStyle,
+        centerLat,
+        centerLon,
+        focusAircraft,
+        nearbyAircraft,
+        focusAirport,
+        trailPoints,
+        showRings,
+        ringRadiusNm,
+        showTrail,
+        showLabel,
+        radarSpectrumEnabled
+    ) {
+        val style = loadedStyle ?: return@LaunchedEffect
+
+        // Rings
+        style.getLayer(MINI_LYR_RINGS)?.setProperties(
+            PropertyFactory.visibility(if (showRings) Property.VISIBLE else Property.NONE)
+        )
+        if (showRings) {
+            val ringCenterLat = focusAirport?.latitude ?: focusAircraft?.latitude ?: centerLat
+            val ringCenterLon = focusAirport?.longitude ?: focusAircraft?.longitude ?: centerLon
+            val rings = listOf(ringRadiusNm * 0.5, ringRadiusNm).map { nm ->
+                Feature.fromGeometry(LineString.fromLngLats(buildCirclePoints(ringCenterLat, ringCenterLon, nm)))
+            }
+            style.getSourceAs<GeoJsonSource>(MINI_SRC_RINGS)?.setGeoJson(FeatureCollection.fromFeatures(rings))
+        }
+
+        // Focus Airport
+        val apFeatures = focusAirport?.let {
+            listOf(Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)))
+        }.orEmpty()
+        style.getSourceAs<GeoJsonSource>(MINI_SRC_AIRPORTS)?.setGeoJson(FeatureCollection.fromFeatures(apFeatures))
+
+        // Nearby aircraft dots
+        val dotFeatures = nearbyAircraft.take(60).mapIndexed { idx, ac ->
+            val alt = ac.effectiveAltitudeMeters ?: 0.0
+            val dotColor = when {
+                ac.isEmergencySquawk -> "#FF4D2E"
+                radarSpectrumEnabled && alt > 8500 -> "#FAFAFA"
+                radarSpectrumEnabled && alt > 3000 -> "#A78BFA"
+                radarSpectrumEnabled -> "#38BDF8"
+                idx == 0 && focusAircraft == null -> "#FF4D2E"
+                else -> "#FAFAFA"
+            }
+            Feature.fromGeometry(Point.fromLngLat(ac.longitude, ac.latitude)).apply {
+                addStringProperty("dotColor", dotColor)
+            }
+        }
+        style.getSourceAs<GeoJsonSource>(MINI_SRC_AIRCRAFT)?.setGeoJson(FeatureCollection.fromFeatures(dotFeatures))
+
+        // Focus aircraft + trail
+        val focusFeatures = focusAircraft?.let { ac ->
+            val alt = ac.effectiveAltitudeMeters ?: 0.0
+            val icon = when {
+                !radarSpectrumEnabled -> MINI_IMG_FOCUS
+                alt > 8500.0 -> MINI_IMG_FOCUS
+                alt > 3000.0 -> MINI_IMG_SPEC_MID
+                else -> MINI_IMG_SPEC_LOW
+            }
+            listOf(
+                Feature.fromGeometry(Point.fromLngLat(ac.longitude, ac.latitude)).apply {
+                    addStringProperty("icon", icon)
+                    addNumberProperty("heading", ac.trueTrackDeg ?: 0.0)
+                    addStringProperty("label", if (showLabel) ac.displayCallsign else "")
+                }
+            )
+        }.orEmpty()
+        style.getSourceAs<GeoJsonSource>(MINI_SRC_FOCUS)?.setGeoJson(FeatureCollection.fromFeatures(focusFeatures))
+
+        val trailVisible = showTrail && (trailPoints.size >= 2 || focusAircraft?.trueTrackDeg != null)
+        style.getLayer(MINI_LYR_TRAIL)?.setProperties(
+            PropertyFactory.visibility(if (trailVisible) Property.VISIBLE else Property.NONE)
+        )
+        style.getLayer(MINI_LYR_TRAIL_FWD)?.setProperties(
+            PropertyFactory.visibility(if (trailVisible) Property.VISIBLE else Property.NONE)
+        )
+
+        if (trailVisible) {
+            val pastPts = mutableListOf<Point>()
+            if (trailPoints.size >= 2) {
+                trailPoints.forEach { pastPts.add(Point.fromLngLat(it.longitude, it.latitude)) }
+                if (focusAircraft != null) {
+                    pastPts.add(Point.fromLngLat(focusAircraft.longitude, focusAircraft.latitude))
+                }
+            } else if (focusAircraft?.trueTrackDeg != null) {
+                val back = destinationPoint(
+                    focusAircraft.latitude,
+                    focusAircraft.longitude,
+                    (focusAircraft.trueTrackDeg + 180.0) % 360.0,
+                    22.0
+                )
+                pastPts.add(Point.fromLngLat(back.lon, back.lat))
+                pastPts.add(Point.fromLngLat(focusAircraft.longitude, focusAircraft.latitude))
+            }
+            style.getSourceAs<GeoJsonSource>(MINI_SRC_TRAIL)?.setGeoJson(
+                if (pastPts.size >= 2) {
+                    FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(LineString.fromLngLats(pastPts))))
+                } else FeatureCollection.fromFeatures(emptyList())
+            )
+
+            val fwdList = if (focusAircraft != null && focusAircraft.trueTrackDeg != null && !focusAircraft.onGround) {
+                val fwd = destinationPoint(focusAircraft.latitude, focusAircraft.longitude, focusAircraft.trueTrackDeg, 26.0)
+                listOf(
+                    Feature.fromGeometry(
+                        LineString.fromLngLats(
+                            listOf(
+                                Point.fromLngLat(focusAircraft.longitude, focusAircraft.latitude),
+                                Point.fromLngLat(fwd.lon, fwd.lat)
+                            )
+                        )
+                    )
+                )
+            } else emptyList()
+            style.getSourceAs<GeoJsonSource>(MINI_SRC_TRAIL_FWD)?.setGeoJson(FeatureCollection.fromFeatures(fwdList))
+        }
+    }
+
+    AndroidView(
+        factory = { mapView },
+        modifier = modifier.background(BackgroundObsidian)
+    )
+}

@@ -1,0 +1,789 @@
+package com.example.ui.map
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.view.Gravity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.data.repository.BoundingBox
+import com.example.domain.model.AircraftState
+import com.example.domain.model.Airport
+import com.example.domain.model.TrackPoint
+import com.example.ui.theme.BackgroundObsidian
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonOptions
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+
+data class CameraCommand(
+    val id: Long,
+    val centerLat: Double,
+    val centerLon: Double,
+    val zoom: Float,
+    val bearing: Double? = null,
+    val tilt: Double? = null
+)
+
+private const val SRC_RINGS = "skytrace-rings-src"
+private const val SRC_WATCH_RING = "skytrace-watch-ring-src"
+private const val SRC_AIRPORTS = "skytrace-airports-src"
+private const val SRC_TRAIL_PAST = "skytrace-trail-past-src"
+private const val SRC_TRAIL_FWD = "skytrace-trail-fwd-src"
+private const val SRC_MEASURE = "skytrace-measure-src"
+private const val SRC_MEASURE_PTS = "skytrace-measure-pts-src"
+private const val SRC_AIRCRAFT = "skytrace-aircraft-src"
+private const val SRC_SELECTED = "skytrace-selected-src"
+
+private const val LYR_RINGS = "skytrace-rings-lyr"
+private const val LYR_WATCH_RING = "skytrace-watch-ring-lyr"
+private const val LYR_AIRPORTS_CIRCLE = "skytrace-airports-circle-lyr"
+private const val LYR_AIRPORTS_LABEL = "skytrace-airports-label-lyr"
+private const val LYR_TRAIL_PAST = "skytrace-trail-past-lyr"
+private const val LYR_TRAIL_FWD = "skytrace-trail-fwd-lyr"
+private const val LYR_MEASURE_LINE = "skytrace-measure-line-lyr"
+private const val LYR_MEASURE_PTS = "skytrace-measure-pts-lyr"
+private const val LYR_CLUSTERS_CIRCLE = "skytrace-clusters-circle-lyr"
+private const val LYR_CLUSTERS_COUNT = "skytrace-clusters-count-lyr"
+private const val LYR_AIRCRAFT_SYMBOL = "skytrace-aircraft-symbol-lyr"
+private const val LYR_AIRCRAFT_LABEL = "skytrace-aircraft-label-lyr"
+private const val LYR_SELECTED = "skytrace-selected-lyr"
+
+private const val IMG_PLANE_WHITE = "plane_white"
+private const val IMG_PLANE_SILVER = "plane_silver"
+private const val IMG_PLANE_ZINC = "plane_zinc"
+private const val IMG_PLANE_GROUND = "plane_ground"
+private const val IMG_PLANE_SELECTED = "plane_selected"
+private const val IMG_PLANE_SPEC_LOW = "plane_spec_low"
+private const val IMG_PLANE_SPEC_MID = "plane_spec_mid"
+private const val IMG_PLANE_SPEC_HIGH = "plane_spec_high"
+private const val IMG_PLANE_ALERT = "plane_alert"
+
+@Composable
+fun MapLibreRadarMap(
+    initialCamera: MapCameraState,
+    cameraCommand: CameraCommand?,
+    aircraftList: List<AircraftState>,
+    airports: List<Airport>,
+    selectedAircraft: AircraftState?,
+    selectedTrack: List<TrackPoint>,
+    showFlightTrails: Boolean,
+    showDistanceRings: Boolean,
+    showFlightLabels: Boolean,
+    radarSpectrumEnabled: Boolean,
+    terrain3dEnabled: Boolean,
+    overheadWatchEnabled: Boolean,
+    overheadWatchRadiusNm: Int,
+    measureMode: Boolean,
+    measurePoints: List<LatLon>,
+    ringCenter: LatLon,
+    onCameraIdle: (lat: Double, lon: Double, zoom: Float, bearing: Double, bounds: BoundingBox) -> Unit,
+    onUserPanGesture: () -> Unit,
+    onSelectAircraftIcao: (String?) -> Unit,
+    onSelectAirportIata: (String) -> Unit,
+    onZoomIntoCluster: (Double, Double, Double) -> Unit,
+    onAddMeasurePoint: (LatLon) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val density = LocalDensity.current
+
+    remember { MapLibre.getInstance(context.applicationContext) }
+
+    val currentSelected by rememberUpdatedState(selectedAircraft)
+    val currentMeasureMode by rememberUpdatedState(measureMode)
+    val currentOnCameraIdle by rememberUpdatedState(onCameraIdle)
+    val currentOnUserPan by rememberUpdatedState(onUserPanGesture)
+    val currentOnSelectIcao by rememberUpdatedState(onSelectAircraftIcao)
+    val currentOnSelectAirport by rememberUpdatedState(onSelectAirportIata)
+    val currentOnZoomCluster by rememberUpdatedState(onZoomIntoCluster)
+    val currentOnAddMeasurePoint by rememberUpdatedState(onAddMeasurePoint)
+
+    val mapView = remember {
+        MapView(context).apply {
+            onCreate(null)
+        }
+    }
+
+    var mapRef by remember { mutableStateOf<MapLibreMap?>(null) }
+    var loadedStyle by remember { mutableStateOf<Style?>(null) }
+
+    DisposableEffect(lifecycleOwner, mapView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView.onPause()
+            mapView.onStop()
+            mapView.onDestroy()
+        }
+    }
+
+    // Initialize MapLibreMap + OpenFreeMap Dark Radar Style once
+    LaunchedEffect(mapView) {
+        mapView.getMapAsync { map ->
+            mapRef = map
+            map.uiSettings.apply {
+                isCompassEnabled = false
+                isLogoEnabled = false
+                isAttributionEnabled = true
+                attributionGravity = Gravity.TOP or Gravity.END
+                setAttributionMargins(
+                    0,
+                    with(density) { 126.dp.roundToPx() },
+                    with(density) { 16.dp.roundToPx() },
+                    0
+                )
+                setAttributionTintColor(0xFF71717A.toInt())
+                isTiltGesturesEnabled = true
+                isRotateGesturesEnabled = true
+            }
+            map.cameraPosition = CameraPosition.Builder()
+                .target(LatLng(initialCamera.centerLat, initialCamera.centerLon))
+                .zoom(initialCamera.zoom.toDouble())
+                .tilt(if (terrain3dEnabled) 42.0 else 0.0)
+                .build()
+
+            map.setStyle(Style.Builder().fromJson(OpenFreeMapStyle.STYLE_JSON)) { style ->
+                setupSkyTraceOverlayLayers(style, density.density)
+                loadedStyle = style
+            }
+
+            map.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
+                    currentOnUserPan()
+                }
+            }
+
+            map.addOnCameraIdleListener {
+                val pos = map.cameraPosition
+                val target = pos.target ?: return@addOnCameraIdleListener
+                val region = map.projection.visibleRegion.latLngBounds
+                val bounds = BoundingBox(
+                    laMin = region.latitudeSouth,
+                    loMin = region.longitudeWest,
+                    laMax = region.latitudeNorth,
+                    loMax = region.longitudeEast
+                )
+                currentOnCameraIdle(target.latitude, target.longitude, pos.zoom.toFloat(), pos.bearing, bounds)
+            }
+
+            map.addOnMapLongClickListener { latLng ->
+                currentOnAddMeasurePoint(LatLon(latLng.latitude, latLng.longitude))
+                true
+            }
+
+            val hitHalfPx = with(density) { 26.dp.toPx() }
+            map.addOnMapClickListener { latLng ->
+                if (currentMeasureMode) {
+                    currentOnAddMeasurePoint(LatLon(latLng.latitude, latLng.longitude))
+                    return@addOnMapClickListener true
+                }
+
+                val pt = map.projection.toScreenLocation(latLng)
+                val box = RectF(pt.x - hitHalfPx, pt.y - hitHalfPx, pt.x + hitHalfPx, pt.y + hitHalfPx)
+
+                // 1. Selected aircraft
+                val selectedHits = map.queryRenderedFeatures(box, LYR_SELECTED)
+                if (selectedHits.isNotEmpty()) {
+                    val icao = selectedHits.first().getStringProperty("icao24")
+                    if (!icao.isNullOrEmpty()) {
+                        currentOnSelectIcao(icao)
+                        return@addOnMapClickListener true
+                    }
+                }
+
+                // 2. Unclustered aircraft
+                val acHits = map.queryRenderedFeatures(box, LYR_AIRCRAFT_SYMBOL)
+                if (acHits.isNotEmpty()) {
+                    val icao = acHits.first().getStringProperty("icao24")
+                    if (!icao.isNullOrEmpty()) {
+                        currentOnSelectIcao(icao)
+                        return@addOnMapClickListener true
+                    }
+                }
+
+                // 3. Airport markers & labels
+                val airportHits = map.queryRenderedFeatures(box, LYR_AIRPORTS_CIRCLE, LYR_AIRPORTS_LABEL)
+                if (airportHits.isNotEmpty()) {
+                    val iata = airportHits.first().getStringProperty("iata")
+                    if (!iata.isNullOrEmpty()) {
+                        currentOnSelectAirport(iata)
+                        return@addOnMapClickListener true
+                    }
+                }
+
+                // 4. Cluster bubble -> zoom in
+                val clusterHits = map.queryRenderedFeatures(box, LYR_CLUSTERS_CIRCLE)
+                if (clusterHits.isNotEmpty()) {
+                    val geom = clusterHits.first().geometry() as? Point
+                    if (geom != null) {
+                        val nextZoom = (map.cameraPosition.zoom + 2.0).coerceAtMost(9.0)
+                        currentOnZoomCluster(geom.latitude(), geom.longitude(), nextZoom)
+                        return@addOnMapClickListener true
+                    }
+                }
+
+                if (currentSelected != null) {
+                    currentOnSelectIcao(null)
+                }
+                true
+            }
+        }
+    }
+
+    // Apply programmatic camera commands (zoom +/-, recenter, follow, track-up bearing, 3D tilt)
+    LaunchedEffect(mapRef, cameraCommand?.id) {
+        val map = mapRef ?: return@LaunchedEffect
+        val cmd = cameraCommand ?: return@LaunchedEffect
+        val builder = CameraPosition.Builder(map.cameraPosition)
+            .target(LatLng(cmd.centerLat, cmd.centerLon))
+            .zoom(cmd.zoom.toDouble())
+        cmd.bearing?.let { builder.bearing(it) }
+        cmd.tilt?.let { builder.tilt(it) }
+        map.animateCamera(CameraUpdateFactory.newCameraPosition(builder.build()), 420)
+    }
+
+    // Update 3D Buildings & Tilt perspective
+    LaunchedEffect(mapRef, loadedStyle, terrain3dEnabled) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        style.getLayer("buildings_3d")?.setProperties(
+            PropertyFactory.visibility(if (terrain3dEnabled) Property.VISIBLE else Property.NONE)
+        )
+        val map = mapRef ?: return@LaunchedEffect
+        val currentTilt = map.cameraPosition.tilt
+        val targetTilt = if (terrain3dEnabled) 42.0 else 0.0
+        if (kotlin.math.abs(currentTilt - targetTilt) > 2.0) {
+            val pos = CameraPosition.Builder(map.cameraPosition).tilt(targetTilt).build()
+            map.animateCamera(CameraUpdateFactory.newCameraPosition(pos), 450)
+        }
+    }
+
+    // Update Aircraft GeoJSON Sources whenever aircraftList, selection, or Radar Spectrum changes
+    LaunchedEffect(loadedStyle, aircraftList, selectedAircraft, radarSpectrumEnabled) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        val selectedId = selectedAircraft?.icao24
+
+        val unclusteredFeatures = ArrayList<Feature>(aircraftList.size)
+        val selectedFeatures = ArrayList<Feature>(1)
+
+        for (ac in aircraftList) {
+            val pt = Point.fromLngLat(ac.longitude, ac.latitude)
+            val feature = Feature.fromGeometry(pt).apply {
+                addStringProperty("icao24", ac.icao24)
+                addStringProperty("callsign", ac.displayCallsign)
+                addNumberProperty("heading", ac.trueTrackDeg ?: 0.0)
+                val alt = ac.effectiveAltitudeMeters ?: 0.0
+                val iconName = when {
+                    ac.icao24 == selectedId -> IMG_PLANE_SELECTED
+                    ac.isEmergencySquawk -> IMG_PLANE_ALERT
+                    ac.onGround -> IMG_PLANE_GROUND
+                    radarSpectrumEnabled -> when {
+                        alt > 8500.0 -> IMG_PLANE_SPEC_HIGH
+                        alt > 3000.0 -> IMG_PLANE_SPEC_MID
+                        else -> IMG_PLANE_SPEC_LOW
+                    }
+                    alt > 8000.0 -> IMG_PLANE_WHITE
+                    alt > 3000.0 -> IMG_PLANE_SILVER
+                    else -> IMG_PLANE_ZINC
+                }
+                addStringProperty("icon", iconName)
+            }
+            if (ac.icao24 == selectedId) {
+                selectedFeatures.add(feature)
+            } else {
+                unclusteredFeatures.add(feature)
+            }
+        }
+
+        style.getSourceAs<GeoJsonSource>(SRC_AIRCRAFT)
+            ?.setGeoJson(FeatureCollection.fromFeatures(unclusteredFeatures))
+        style.getSourceAs<GeoJsonSource>(SRC_SELECTED)
+            ?.setGeoJson(FeatureCollection.fromFeatures(selectedFeatures))
+    }
+
+    // Update Airports Source
+    LaunchedEffect(loadedStyle, airports) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        val features = airports.map { ap ->
+            Feature.fromGeometry(Point.fromLngLat(ap.longitude, ap.latitude)).apply {
+                addStringProperty("iata", ap.iata)
+                addNumberProperty("major", if (ap.isMajorHub) 1 else 0)
+                addStringProperty("strokeColor", if (ap.isMajorHub) "#FAFAFA" else "#71717A")
+                addStringProperty("labelColor", if (ap.isMajorHub) "#A1A1AA" else "#71717A")
+            }
+        }
+        style.getSourceAs<GeoJsonSource>(SRC_AIRPORTS)
+            ?.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
+    // Update Selected Flight Trail Source (supports Radar Spectrum altitude tinting)
+    LaunchedEffect(loadedStyle, selectedAircraft, selectedTrack, showFlightTrails, radarSpectrumEnabled) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        val vis = if (showFlightTrails && selectedAircraft != null) Property.VISIBLE else Property.NONE
+        style.getLayer(LYR_TRAIL_PAST)?.setProperties(PropertyFactory.visibility(vis))
+        style.getLayer(LYR_TRAIL_FWD)?.setProperties(PropertyFactory.visibility(vis))
+
+        val trailColor = if (radarSpectrumEnabled && selectedAircraft != null) {
+            val alt = selectedAircraft.effectiveAltitudeMeters ?: 0.0
+            when {
+                selectedAircraft.onGround -> "#71717A"
+                alt > 8500.0 -> "#FF4D2E"
+                alt > 3000.0 -> "#A78BFA"
+                else -> "#38BDF8"
+            }
+        } else {
+            "#FF4D2E"
+        }
+        style.getLayer(LYR_TRAIL_PAST)?.setProperties(PropertyFactory.lineColor(trailColor))
+        style.getLayer(LYR_TRAIL_FWD)?.setProperties(PropertyFactory.lineColor(trailColor))
+
+        if (!showFlightTrails || selectedAircraft == null) {
+            style.getSourceAs<GeoJsonSource>(SRC_TRAIL_PAST)?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+            style.getSourceAs<GeoJsonSource>(SRC_TRAIL_FWD)?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+            return@LaunchedEffect
+        }
+
+        val pastPts = mutableListOf<Point>()
+        if (selectedTrack.size >= 2) {
+            selectedTrack.forEach { tp -> pastPts.add(Point.fromLngLat(tp.longitude, tp.latitude)) }
+            pastPts.add(Point.fromLngLat(selectedAircraft.longitude, selectedAircraft.latitude))
+        } else if (selectedAircraft.trueTrackDeg != null) {
+            val backPt = destinationPoint(
+                selectedAircraft.latitude,
+                selectedAircraft.longitude,
+                (selectedAircraft.trueTrackDeg + 180.0) % 360.0,
+                45.0
+            )
+            pastPts.add(Point.fromLngLat(backPt.lon, backPt.lat))
+            pastPts.add(Point.fromLngLat(selectedAircraft.longitude, selectedAircraft.latitude))
+        }
+        val pastFeatures = if (pastPts.size >= 2) {
+            listOf(Feature.fromGeometry(LineString.fromLngLats(pastPts)))
+        } else {
+            emptyList()
+        }
+        style.getSourceAs<GeoJsonSource>(SRC_TRAIL_PAST)
+            ?.setGeoJson(FeatureCollection.fromFeatures(pastFeatures))
+
+        val fwdFeatures = if (selectedAircraft.trueTrackDeg != null && !selectedAircraft.onGround) {
+            val fwdEnd = destinationPoint(
+                selectedAircraft.latitude,
+                selectedAircraft.longitude,
+                selectedAircraft.trueTrackDeg,
+                60.0
+            )
+            listOf(
+                Feature.fromGeometry(
+                    LineString.fromLngLats(
+                        listOf(
+                            Point.fromLngLat(selectedAircraft.longitude, selectedAircraft.latitude),
+                            Point.fromLngLat(fwdEnd.lon, fwdEnd.lat)
+                        )
+                    )
+                )
+            )
+        } else {
+            emptyList()
+        }
+        style.getSourceAs<GeoJsonSource>(SRC_TRAIL_FWD)
+            ?.setGeoJson(FeatureCollection.fromFeatures(fwdFeatures))
+    }
+
+    // Update Distance Rings & Overhead Watch Ring
+    LaunchedEffect(loadedStyle, ringCenter, showDistanceRings, overheadWatchEnabled, overheadWatchRadiusNm) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        style.getLayer(LYR_RINGS)?.setProperties(
+            PropertyFactory.visibility(if (showDistanceRings) Property.VISIBLE else Property.NONE)
+        )
+        if (showDistanceRings) {
+            val ringFeatures = listOf(50.0, 100.0, 180.0).map { nm ->
+                val pts = buildCirclePoints(ringCenter.lat, ringCenter.lon, nm)
+                Feature.fromGeometry(LineString.fromLngLats(pts))
+            }
+            style.getSourceAs<GeoJsonSource>(SRC_RINGS)
+                ?.setGeoJson(FeatureCollection.fromFeatures(ringFeatures))
+        }
+
+        style.getLayer(LYR_WATCH_RING)?.setProperties(
+            PropertyFactory.visibility(if (overheadWatchEnabled) Property.VISIBLE else Property.NONE)
+        )
+        if (overheadWatchEnabled) {
+            val watchPts = buildCirclePoints(ringCenter.lat, ringCenter.lon, overheadWatchRadiusNm.toDouble())
+            style.getSourceAs<GeoJsonSource>(SRC_WATCH_RING)
+                ?.setGeoJson(FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(LineString.fromLngLats(watchPts)))))
+        }
+    }
+
+    // Update Great-Circle Measure Arc & Points
+    LaunchedEffect(loadedStyle, measurePoints) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        val ptFeatures = measurePoints.mapIndexed { idx, ll ->
+            Feature.fromGeometry(Point.fromLngLat(ll.lon, ll.lat)).apply {
+                addStringProperty("label", if (idx == 0) "A" else "B")
+            }
+        }
+        style.getSourceAs<GeoJsonSource>(SRC_MEASURE_PTS)
+            ?.setGeoJson(FeatureCollection.fromFeatures(ptFeatures))
+
+        val lineFeatures = if (measurePoints.size >= 2) {
+            val arcPts = buildGreatCircleArc(measurePoints[0], measurePoints[1], steps = 40)
+            listOf(Feature.fromGeometry(LineString.fromLngLats(arcPts)))
+        } else {
+            emptyList()
+        }
+        style.getSourceAs<GeoJsonSource>(SRC_MEASURE)
+            ?.setGeoJson(FeatureCollection.fromFeatures(lineFeatures))
+    }
+
+    // Update Flight Labels Layer Visibility
+    LaunchedEffect(loadedStyle, showFlightLabels) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        style.getLayer(LYR_AIRCRAFT_LABEL)?.setProperties(
+            PropertyFactory.visibility(if (showFlightLabels) Property.VISIBLE else Property.NONE)
+        )
+    }
+
+    AndroidView(
+        factory = { mapView },
+        modifier = modifier
+            .fillMaxSize()
+            .background(BackgroundObsidian)
+            .semantics { contentDescription = "Live worldwide OpenFreeMap aircraft radar" }
+    )
+}
+
+private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
+    // Register crisp vector-drawn plane sprites
+    style.addImage(IMG_PLANE_WHITE, createPlaneBitmap(density, 0xFFFAFAFA.toInt(), selected = false))
+    style.addImage(IMG_PLANE_SILVER, createPlaneBitmap(density, 0xFFD4D4D8.toInt(), selected = false))
+    style.addImage(IMG_PLANE_ZINC, createPlaneBitmap(density, 0xFFA1A1AA.toInt(), selected = false))
+    style.addImage(IMG_PLANE_GROUND, createPlaneBitmap(density, 0xFF71717A.toInt(), selected = false))
+    style.addImage(IMG_PLANE_SELECTED, createPlaneBitmap(density, 0xFFFF4D2E.toInt(), selected = true))
+    style.addImage(IMG_PLANE_SPEC_LOW, createPlaneBitmap(density, 0xFF38BDF8.toInt(), selected = false))
+    style.addImage(IMG_PLANE_SPEC_MID, createPlaneBitmap(density, 0xFFA78BFA.toInt(), selected = false))
+    style.addImage(IMG_PLANE_SPEC_HIGH, createPlaneBitmap(density, 0xFFFAFAFA.toInt(), selected = false))
+    style.addImage(IMG_PLANE_ALERT, createPlaneBitmap(density, 0xFFFF4D2E.toInt(), selected = true))
+
+    // 1. Distance Rings + Overhead Watch Ring
+    style.addSource(GeoJsonSource(SRC_RINGS))
+    style.addLayer(
+        LineLayer(LYR_RINGS, SRC_RINGS).withProperties(
+            PropertyFactory.lineColor("#2A2A32"),
+            PropertyFactory.lineWidth(1.0f),
+            PropertyFactory.lineDasharray(arrayOf(4f, 4f)),
+            PropertyFactory.lineOpacity(0.75f)
+        )
+    )
+    style.addSource(GeoJsonSource(SRC_WATCH_RING))
+    style.addLayer(
+        LineLayer(LYR_WATCH_RING, SRC_WATCH_RING).withProperties(
+            PropertyFactory.lineColor("#FF4D2E"),
+            PropertyFactory.lineWidth(1.3f),
+            PropertyFactory.lineDasharray(arrayOf(5f, 3f)),
+            PropertyFactory.lineOpacity(0.65f)
+        )
+    )
+
+    // 2. Airports
+    style.addSource(GeoJsonSource(SRC_AIRPORTS))
+    style.addLayer(
+        CircleLayer(LYR_AIRPORTS_CIRCLE, SRC_AIRPORTS).withProperties(
+            PropertyFactory.circleRadius(
+                Expression.match(Expression.get("major"), Expression.literal(1), Expression.literal(4.5f), Expression.literal(3.4f))
+            ),
+            PropertyFactory.circleColor("#09090B"),
+            PropertyFactory.circleStrokeWidth(1.5f),
+            PropertyFactory.circleStrokeColor(Expression.get("strokeColor"))
+        ).apply {
+            minZoom = 3.2f
+        }
+    )
+    style.addLayer(
+        SymbolLayer(LYR_AIRPORTS_LABEL, SRC_AIRPORTS).withProperties(
+            PropertyFactory.textField(Expression.get("iata")),
+            PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+            PropertyFactory.textSize(10f),
+            PropertyFactory.textOffset(arrayOf(0.9f, 0f)),
+            PropertyFactory.textAnchor(Property.TEXT_ANCHOR_LEFT),
+            PropertyFactory.textColor(Expression.get("labelColor")),
+            PropertyFactory.textHaloColor("#09090B"),
+            PropertyFactory.textHaloWidth(1.4f),
+            PropertyFactory.textOptional(true)
+        ).apply {
+            minZoom = 3.8f
+        }
+    )
+
+    // 3. Selected Aircraft Flight Trail (Past solid + Forward dashed)
+    style.addSource(GeoJsonSource(SRC_TRAIL_PAST))
+    style.addLayer(
+        LineLayer(LYR_TRAIL_PAST, SRC_TRAIL_PAST).withProperties(
+            PropertyFactory.lineColor("#FF4D2E"),
+            PropertyFactory.lineWidth(2.2f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND)
+        )
+    )
+    style.addSource(GeoJsonSource(SRC_TRAIL_FWD))
+    style.addLayer(
+        LineLayer(LYR_TRAIL_FWD, SRC_TRAIL_FWD).withProperties(
+            PropertyFactory.lineColor("#FF4D2E"),
+            PropertyFactory.lineWidth(1.4f),
+            PropertyFactory.lineOpacity(0.55f),
+            PropertyFactory.lineDasharray(arrayOf(4f, 4f))
+        )
+    )
+
+    // 4. Great-Circle Measure Arc & Anchor Points
+    style.addSource(GeoJsonSource(SRC_MEASURE))
+    style.addLayer(
+        LineLayer(LYR_MEASURE_LINE, SRC_MEASURE).withProperties(
+            PropertyFactory.lineColor("#FAFAFA"),
+            PropertyFactory.lineWidth(1.8f),
+            PropertyFactory.lineDasharray(arrayOf(4f, 3f))
+        )
+    )
+    style.addSource(GeoJsonSource(SRC_MEASURE_PTS))
+    style.addLayer(
+        CircleLayer(LYR_MEASURE_PTS, SRC_MEASURE_PTS).withProperties(
+            PropertyFactory.circleRadius(5.5f),
+            PropertyFactory.circleColor("#FF4D2E"),
+            PropertyFactory.circleStrokeColor("#FAFAFA"),
+            PropertyFactory.circleStrokeWidth(1.5f)
+        )
+    )
+
+    // 5. Clustered Aircraft Source & Layers
+    style.addSource(
+        GeoJsonSource(
+            SRC_AIRCRAFT,
+            GeoJsonOptions()
+                .withCluster(true)
+                .withClusterMaxZoom(4)
+                .withClusterRadius(46)
+        )
+    )
+    style.addLayer(
+        CircleLayer(LYR_CLUSTERS_CIRCLE, SRC_AIRCRAFT)
+            .withFilter(Expression.has("point_count"))
+            .withProperties(
+                PropertyFactory.circleColor("#16161A"),
+                PropertyFactory.circleRadius(14f),
+                PropertyFactory.circleStrokeColor("#FAFAFA"),
+                PropertyFactory.circleStrokeWidth(1.25f)
+            )
+    )
+    style.addLayer(
+        SymbolLayer(LYR_CLUSTERS_COUNT, SRC_AIRCRAFT)
+            .withFilter(Expression.has("point_count"))
+            .withProperties(
+                PropertyFactory.textField(Expression.toString(Expression.get("point_count"))),
+                PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+                PropertyFactory.textSize(10.5f),
+                PropertyFactory.textColor("#FAFAFA"),
+                PropertyFactory.textAllowOverlap(true),
+                PropertyFactory.textIgnorePlacement(true)
+            )
+    )
+    style.addLayer(
+        SymbolLayer(LYR_AIRCRAFT_SYMBOL, SRC_AIRCRAFT)
+            .withFilter(Expression.not(Expression.has("point_count")))
+            .withProperties(
+                PropertyFactory.iconImage(Expression.get("icon")),
+                PropertyFactory.iconRotate(Expression.get("heading")),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
+                PropertyFactory.iconSize(0.88f)
+            )
+    )
+    style.addLayer(
+        SymbolLayer(LYR_AIRCRAFT_LABEL, SRC_AIRCRAFT)
+            .withFilter(Expression.not(Expression.has("point_count")))
+            .withProperties(
+                PropertyFactory.textField(Expression.get("callsign")),
+                PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+                PropertyFactory.textSize(9.5f),
+                PropertyFactory.textOffset(arrayOf(1.1f, 0f)),
+                PropertyFactory.textAnchor(Property.TEXT_ANCHOR_LEFT),
+                PropertyFactory.textColor("#A1A1AA"),
+                PropertyFactory.textHaloColor("#09090B"),
+                PropertyFactory.textHaloWidth(1.3f),
+                PropertyFactory.textOptional(true)
+            ).apply {
+                minZoom = 5.2f
+            }
+    )
+
+    // 6. Highlighted Selected Aircraft Layer (always rendered on top)
+    style.addSource(GeoJsonSource(SRC_SELECTED))
+    style.addLayer(
+        SymbolLayer(LYR_SELECTED, SRC_SELECTED).withProperties(
+            PropertyFactory.iconImage(IMG_PLANE_SELECTED),
+            PropertyFactory.iconRotate(Expression.get("heading")),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconSize(1.0f),
+            PropertyFactory.textField(Expression.get("callsign")),
+            PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+            PropertyFactory.textSize(10.5f),
+            PropertyFactory.textOffset(arrayOf(1.6f, 0f)),
+            PropertyFactory.textAnchor(Property.TEXT_ANCHOR_LEFT),
+            PropertyFactory.textColor("#FAFAFA"),
+            PropertyFactory.textHaloColor("#09090B"),
+            PropertyFactory.textHaloWidth(1.8f),
+            PropertyFactory.textAllowOverlap(true)
+        )
+    )
+}
+
+internal fun createPlaneBitmap(density: Float, fillColor: Int, selected: Boolean): Bitmap {
+    val sizePx = ((if (selected) 44f else 26f) * density).toInt().coerceAtLeast(24)
+    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val cx = sizePx / 2f
+    val cy = sizePx / 2f
+
+    if (selected) {
+        val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x2EFF4D2E
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(cx, cy, 18f * density, haloPaint)
+
+        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFF4D2E.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 1.3f * density
+        }
+        canvas.drawCircle(cx, cy, 12f * density, ringPaint)
+    }
+
+    val s = density * (if (selected) 1.05f else 0.92f)
+    val path = Path().apply {
+        moveTo(cx + 0f * s, cy - 10f * s)
+        lineTo(cx + 2.2f * s, cy - 3f * s)
+        lineTo(cx + 9f * s, cy + 1f * s)
+        lineTo(cx + 9f * s, cy + 3f * s)
+        lineTo(cx + 2.2f * s, cy + 1.5f * s)
+        lineTo(cx + 2.2f * s, cy + 7f * s)
+        lineTo(cx + 4.8f * s, cy + 9f * s)
+        lineTo(cx + 4.8f * s, cy + 10.5f * s)
+        lineTo(cx + 0f * s, cy + 9.5f * s)
+        lineTo(cx - 4.8f * s, cy + 10.5f * s)
+        lineTo(cx - 4.8f * s, cy + 9f * s)
+        lineTo(cx - 2.2f * s, cy + 7f * s)
+        lineTo(cx - 2.2f * s, cy + 1.5f * s)
+        lineTo(cx - 9f * s, cy + 3f * s)
+        lineTo(cx - 9f * s, cy + 1f * s)
+        lineTo(cx - 2.2f * s, cy - 3f * s)
+        close()
+    }
+    val planePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = fillColor
+        style = Paint.Style.FILL
+    }
+    canvas.drawPath(path, planePaint)
+    return bitmap
+}
+
+internal fun buildCirclePoints(centerLat: Double, centerLon: Double, radiusNm: Double, steps: Int = 64): List<Point> {
+    val pts = ArrayList<Point>(steps + 1)
+    for (i in 0..steps) {
+        val bearing = (i.toDouble() / steps.toDouble()) * 360.0
+        val p = destinationPoint(centerLat, centerLon, bearing, radiusNm)
+        pts.add(Point.fromLngLat(p.lon, p.lat))
+    }
+    return pts
+}
+
+internal fun buildGreatCircleArc(a: LatLon, b: LatLon, steps: Int = 36): List<Point> {
+    val lat1 = Math.toRadians(a.lat)
+    val lon1 = Math.toRadians(a.lon)
+    val lat2 = Math.toRadians(b.lat)
+    val lon2 = Math.toRadians(b.lon)
+    val d = 2.0 * asin(
+        kotlin.math.sqrt(
+            sin((lat2 - lat1) / 2.0).let { it * it } +
+                cos(lat1) * cos(lat2) * sin((lon2 - lon1) / 2.0).let { it * it }
+        )
+    )
+    if (d < 1e-6) return listOf(Point.fromLngLat(a.lon, a.lat), Point.fromLngLat(b.lon, b.lat))
+
+    val pts = ArrayList<Point>(steps + 1)
+    for (i in 0..steps) {
+        val f = i.toDouble() / steps.toDouble()
+        val coeffA = sin((1.0 - f) * d) / sin(d)
+        val coeffB = sin(f * d) / sin(d)
+        val x = coeffA * cos(lat1) * cos(lon1) + coeffB * cos(lat2) * cos(lon2)
+        val y = coeffA * cos(lat1) * sin(lon1) + coeffB * cos(lat2) * sin(lon2)
+        val z = coeffA * sin(lat1) + coeffB * sin(lat2)
+        val lat = Math.toDegrees(atan2(z, kotlin.math.sqrt(x * x + y * y)))
+        val lon = Math.toDegrees(atan2(y, x))
+        pts.add(Point.fromLngLat(lon, lat))
+    }
+    return pts
+}
+
+internal fun destinationPoint(lat: Double, lon: Double, bearingDeg: Double, distanceNm: Double): LatLon {
+    val earthRadiusNm = 3440.065
+    val d = distanceNm / earthRadiusNm
+    val brng = Math.toRadians(bearingDeg)
+    val lat1 = Math.toRadians(lat)
+    val lon1 = Math.toRadians(lon)
+
+    val lat2 = asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(brng))
+    val lon2 = lon1 + atan2(sin(brng) * sin(d) * cos(lat1), cos(d) - sin(lat1) * sin(lat2))
+    val degLon = ((Math.toDegrees(lon2) + 540.0) % 360.0) - 180.0
+    return LatLon(Math.toDegrees(lat2).coerceIn(-85.0, 85.0), degLon)
+}

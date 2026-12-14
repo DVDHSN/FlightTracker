@@ -1,0 +1,398 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SkyTrace — Live Map</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="7a7197870287810f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FAFAFA',
+        'on-primary': '#09090B',
+        'primary-container': '#FAFAFA',
+        'on-primary-container': '#09090B',
+        'secondary': '#FF4D2E',
+        'on-secondary': '#09090B',
+        'secondary-container': '#FF4D2E',
+        'on-secondary-container': '#09090B',
+        'tertiary': '#A1A1AA',
+        'on-tertiary': '#09090B',
+        'tertiary-container': '#27272A',
+        'on-tertiary-container': '#FAFAFA',
+        'error': '#FF4D2E',
+        'on-error': '#09090B',
+        'error-container': '#7F1D1D',
+        'on-error-container': '#FEE2E2',
+        'background': '#09090B',
+        'on-background': '#FAFAFA',
+        'surface': '#09090B',
+        'surface-dim': '#09090B',
+        'surface-bright': '#27272A',
+        'surface-container-lowest': '#09090B',
+        'surface-container-low': '#111114',
+        'surface-container': '#16161A',
+        'surface-container-high': '#202026',
+        'surface-container-highest': '#27272A',
+        'on-surface': '#FAFAFA',
+        'surface-variant': '#27272A',
+        'on-surface-variant': '#A1A1AA',
+        'outline': '#9CA3AF',
+        'outline-variant': '#27272A',
+        'inverse-surface': '#FAFAFA',
+        'inverse-on-surface': '#09090B',
+        'inverse-primary': '#09090B',
+        'shadow': '#000000',
+        'scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-2xs': '4px',
+        'gutter-xs': '8px',
+        'gutter-sm': '12px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Mona Sans"', 'sans-serif'],
+        'headline': ['"Mona Sans"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '500' }],
+        'mono-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'sheet-expand': '260ms',
+        'sheet-collapse': '180ms',
+        'marker-select': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'sheet-expand': '0ms',
+        'sheet-collapse': '0ms',
+        'marker-select': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-expand': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'sheet-collapse': 'cubic-bezier(0.3, 0, 1, 1)',
+        'marker-select': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&amp;family=Mona+Sans:wght@500;600;700&amp;family=Red+Hat+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .aircraft-marker { transition: transform 160ms cubic-bezier(0.2, 0, 0, 1); cursor: pointer; }
+    #map-canvas { transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1); transform-origin: center center; }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface font-body antialiased">
+  <div class="relative min-h-screen w-full max-w-[390px] mx-auto bg-surface-container-lowest overflow-hidden flex flex-col justify-between">
+
+    <!-- FULL-SCREEN INTERACTIVE RADAR MAP -->
+    <div class="absolute inset-0 z-0 overflow-hidden bg-surface-container-lowest" aria-label="Live aircraft radar map">
+      <svg id="map-canvas" viewBox="0 0 390 884" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg">
+        <!-- Deep monochrome base -->
+        <rect width="390" height="884" fill="#09090B"></rect>
+
+        <!-- Subtle UK & Northern Europe landmass vector silhouettes -->
+        <path d="M-20,120 L75,140 L125,210 L145,310 L195,380 L230,455 L205,500 L140,515 L85,540 L20,520 L-20,460 Z" fill="#121215" stroke="#27272A" stroke-width="1"></path>
+        <path d="M245,530 L325,510 L410,545 L410,884 L180,884 L205,690 L235,595 Z" fill="#121215" stroke="#27272A" stroke-width="1"></path>
+
+        <!-- Subtle geographic coverage & range rings centered on London -->
+        <g id="coverage-rings" opacity="0.55">
+          <circle cx="170" cy="430" r="95" fill="none" stroke="#1E1E22" stroke-width="1" stroke-dasharray="4 4"></circle>
+          <circle cx="170" cy="430" r="185" fill="none" stroke="#18181B" stroke-width="1" stroke-dasharray="4 4"></circle>
+          <circle cx="170" cy="430" r="280" fill="none" stroke="#16161A" stroke-width="1"></circle>
+          <line x1="0" y1="430" x2="390" y2="430" stroke="#16161A" stroke-width="1"></line>
+          <line x1="170" y1="0" x2="170" y2="884" stroke="#16161A" stroke-width="1"></line>
+        </g>
+
+        <!-- Airway lines -->
+        <g opacity="0.35" stroke="#27272A" stroke-width="0.75" fill="none">
+          <path d="M20,250 L170,430 L340,610"></path>
+          <path d="M350,190 L170,430 L40,640"></path>
+          <path d="M90,110 L215,410 L365,460"></path>
+        </g>
+
+        <!-- Airport markers -->
+        <g id="airport-markers">
+          <g transform="translate(152, 422)">
+            <circle r="4" fill="#09090B" stroke="#FAFAFA" stroke-width="1.5"></circle>
+            <text x="8" y="4" fill="#A1A1AA" font-family="Red Hat Mono, monospace" font-size="10" font-weight="600">LHR</text>
+          </g>
+          <g transform="translate(184, 464)">
+            <circle r="3.5" fill="#09090B" stroke="#71717A" stroke-width="1.5"></circle>
+            <text x="7" y="4" fill="#71717A" font-family="Red Hat Mono, monospace" font-size="9">LGW</text>
+          </g>
+          <g transform="translate(278, 635)">
+            <circle r="4" fill="#09090B" stroke="#FAFAFA" stroke-width="1.5"></circle>
+            <text x="8" y="4" fill="#A1A1AA" font-family="Red Hat Mono, monospace" font-size="10" font-weight="600">CDG</text>
+          </g>
+        </g>
+
+        <!-- Selected aircraft flight trail (BAW117) - ONLY COLOR ON MAP -->
+        <g id="flight-trails">
+          <path id="trail-baw117" d="M330,490 Q255,445 196,408" fill="none" stroke="#FF4D2E" stroke-width="2" stroke-linecap="round"></path>
+          <path d="M196,408 L112,356" fill="none" stroke="#FF4D2E" stroke-width="1.25" stroke-dasharray="4 4" opacity="0.55"></path>
+          <path d="M75,210 L118,285" fill="none" stroke="#71717A" stroke-width="1.25" opacity="0.35"></path>
+        </g>
+
+        <!-- Aircraft Markers (Directional) -->
+        <!-- 1. Selected Aircraft: BAW117 -->
+        <g class="aircraft-marker" data-callsign="BAW117" data-type="Boeing 777 · London → New York" data-alt="36,000 ft" data-gs="486 kts" data-hdg="284°" transform="translate(196, 408)">
+          <circle r="18" fill="#FF4D2E" opacity="0.16"></circle>
+          <circle r="12" fill="none" stroke="#FF4D2E" stroke-width="1.25"></circle>
+          <g transform="rotate(-68)">
+            <path d="M0,-10 L2.2,-3 L9,1 L9,3 L2.2,1.5 L2.2,7 L4.8,9 L4.8,10.5 L0,9.5 L-4.8,10.5 L-4.8,9 L-2.2,7 L-2.2,1.5 L-9,3 L-9,1 L-2.2,-3 Z" fill="#FF4D2E"></path>
+          </g>
+          <rect x="14" y="-8" width="48" height="16" rx="4" fill="#16161A" stroke="#FF4D2E" stroke-width="1"></rect>
+          <text x="19" y="3" fill="#FAFAFA" font-family="Red Hat Mono, monospace" font-size="9" font-weight="600">BAW117</text>
+        </g>
+
+        <!-- 2. DLH401 -->
+        <g class="aircraft-marker" data-callsign="DLH401" data-type="Boeing 747-8 · Frankfurt → New York" data-alt="38,200 ft" data-gs="502 kts" data-hdg="295°" transform="translate(118, 285)">
+          <g transform="rotate(-55)">
+            <path d="M0,-9 L2,-2.5 L8,1 L8,2.8 L2,1.2 L2,6 L4.2,8 L4.2,9.5 L0,8.5 L-4.2,9.5 L-4.2,8 L-2,6 L-2,1.2 L-8,2.8 L-8,1 L-2,-2.5 Z" fill="#FAFAFA"></path>
+          </g>
+          <text x="12" y="3" fill="#A1A1AA" font-family="Red Hat Mono, monospace" font-size="9">DLH401</text>
+        </g>
+
+        <!-- 3. SWR138 -->
+        <g class="aircraft-marker" data-callsign="SWR138" data-type="Airbus A330 · Swiss Air Lines" data-alt="34,000 ft" data-gs="462 kts" data-hdg="142°" transform="translate(265, 320)">
+          <g transform="rotate(142)">
+            <path d="M0,-9 L2,-2.5 L8,1 L8,2.8 L2,1.2 L2,6 L4.2,8 L4.2,9.5 L0,8.5 L-4.2,9.5 L-4.2,8 L-2,6 L-2,1.2 L-8,2.8 L-8,1 L-2,-2.5 Z" fill="#FAFAFA"></path>
+          </g>
+          <text x="12" y="3" fill="#A1A1AA" font-family="Red Hat Mono, monospace" font-size="9">SWR138</text>
+        </g>
+
+        <!-- 4. AFR218 -->
+        <g class="aircraft-marker" data-callsign="AFR218" data-type="Airbus A350 · Paris → Miami" data-alt="39,000 ft" data-gs="495 kts" data-hdg="168°" transform="translate(252, 540)">
+          <g transform="rotate(168)">
+            <path d="M0,-9 L2,-2.5 L8,1 L8,2.8 L2,1.2 L2,6 L4.2,8 L4.2,9.5 L0,8.5 L-4.2,9.5 L-4.2,8 L-2,6 L-2,1.2 L-8,2.8 L-8,1 L-2,-2.5 Z" fill="#D4D4D8"></path>
+          </g>
+          <text x="12" y="3" fill="#71717A" font-family="Red Hat Mono, monospace" font-size="9">AFR218</text>
+        </g>
+
+        <!-- 5. EZY842 -->
+        <g class="aircraft-marker" data-callsign="EZY842" data-type="Airbus A320 · easyJet" data-alt="14,200 ft" data-gs="318 kts" data-hdg="045°" transform="translate(92, 488)">
+          <g transform="rotate(45)">
+            <path d="M0,-8 L1.8,-2 L7,0.8 L7,2.4 L1.8,1 L1.8,5.5 L3.8,7.2 L3.8,8.5 L0,7.6 L-3.8,8.5 L-3.8,7.2 L-1.8,5.5 L-1.8,1 L-7,2.4 L-7,0.8 L-1.8,-2 Z" fill="#D4D4D8"></path>
+          </g>
+          <text x="11" y="3" fill="#71717A" font-family="Red Hat Mono, monospace" font-size="9">EZY842</text>
+        </g>
+
+        <!-- 6. RYR41K -->
+        <g class="aircraft-marker" data-callsign="RYR41K" data-type="Boeing 737-800 · Ryanair" data-alt="28,400 ft" data-gs="428 kts" data-hdg="092°" transform="translate(308, 228)">
+          <g transform="rotate(92)">
+            <path d="M0,-8 L1.8,-2 L7,0.8 L7,2.4 L1.8,1 L1.8,5.5 L3.8,7.2 L3.8,8.5 L0,7.6 L-3.8,8.5 L-3.8,7.2 L-1.8,5.5 L-1.8,1 L-7,2.4 L-7,0.8 L-1.8,-2 Z" fill="#A1A1AA"></path>
+          </g>
+        </g>
+      </svg>
+    </div>
+
+    <!-- TOP OVERLAY: ANDROID STATUS SAFE AREA + SEARCH -->
+    <header class="relative z-10 px-page-margin pt-gutter-lg flex flex-col gap-gutter-xs pointer-events-none">
+      <!-- Android Status Bar Spacer -->
+      <div class="flex items-center justify-between text-on-surface-variant px-gutter-2xs">
+        <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">13:10</span>
+        <div class="flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">signal_cellular_alt</span>
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">wifi</span>
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">battery_5_bar</span>
+        </div>
+      </div>
+
+      <!-- Floating Search Bar -->
+      <div class="pointer-events-auto">
+        <!-- COMPONENT: searchbar-standard -->
+        <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" class="flex items-center gap-gutter-xs min-h-[48px] px-gutter-md rounded-lg bg-surface-container border border-outline-variant focus-within:border-primary">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">search</span>
+          <input id="map-search-input" type="search" aria-label="Search flight, airline, or airport" placeholder="Search flight, airline, or airport..." class="w-full bg-transparent border-none p-0 text-body-md text-on-surface placeholder:text-outline focus:ring-0">
+          <button type="button" aria-label="Filter traffic" class="w-9 h-9 rounded-full text-on-surface-variant hover:text-primary inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">tune</span>
+          </button>
+        </form>
+      </div>
+    </header>
+
+    <!-- RIGHT-EDGE FLOATING MAP CONTROLS -->
+    <div class="relative z-10 flex-1 flex items-center justify-end px-page-margin pointer-events-none">
+      <div class="flex flex-col gap-gutter-xs pointer-events-auto">
+        <!-- Map Layers Popover -->
+        <div id="layers-popover" hidden class="mb-gutter-xs p-gutter-sm rounded-lg bg-surface-container border border-outline-variant flex flex-col gap-gutter-xs w-44">
+          <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">MAP LAYERS</span>
+          <label class="flex items-center justify-between text-body-sm text-on-surface cursor-pointer">
+            <span>Flight trails</span>
+            <input type="checkbox" checked class="rounded bg-surface-container-highest border-outline-variant text-primary focus:ring-primary" onchange="document.getElementById(&#39;flight-trails&#39;).style.display = this.checked ? &#39;block&#39; : &#39;none&#39;">
+          </label>
+          <label class="flex items-center justify-between text-body-sm text-on-surface cursor-pointer">
+            <span>Distance rings</span>
+            <input type="checkbox" checked class="rounded bg-surface-container-highest border-outline-variant text-primary focus:ring-primary" onchange="document.getElementById(&#39;coverage-rings&#39;).style.display = this.checked ? &#39;block&#39; : &#39;none&#39;">
+          </label>
+        </div>
+
+        <div class="flex flex-col rounded-full bg-surface-container border border-outline-variant overflow-hidden">
+          <button type="button" id="zoom-in-btn" aria-label="Zoom in" class="w-12 h-12 text-on-surface hover:bg-surface-container-high inline-flex items-center justify-center border-b border-outline-variant">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">add</span>
+          </button>
+          <button type="button" id="zoom-out-btn" aria-label="Zoom out" class="w-12 h-12 text-on-surface hover:bg-surface-container-high inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">remove</span>
+          </button>
+        </div>
+
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" id="recenter-btn" aria-label="Center on my location" class="w-12 h-12 rounded-full bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-high inline-flex items-center justify-center">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">my_location</span>
+        </button>
+
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" id="layers-btn" aria-label="Toggle map layers" class="w-12 h-12 rounded-full bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-high inline-flex items-center justify-center">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">layers</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- COLLAPSIBLE AIRCRAFT INFORMATION PANEL + ANDROID BOTTOM NAV -->
+    <div class="relative z-10 flex flex-col">
+      <!-- Collapsible Aircraft Summary Panel -->
+      <section aria-label="Selected aircraft summary" class="mx-page-margin mb-gutter-sm rounded-lg bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+        <div class="w-8 h-1 rounded-full bg-outline-variant mx-auto -mt-1" aria-hidden="true"></div>
+        <div class="flex items-center justify-between gap-gutter-xs">
+          <div class="flex flex-col">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="w-2 h-2 rounded-full bg-secondary" aria-hidden="true"></span>
+              <h2 id="panel-callsign" class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">BAW117</h2>
+            </div>
+            <p id="panel-type" class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Boeing 777 · London → New York</p>
+          </div>
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="min-h-[40px] px-gutter-sm rounded-md bg-primary text-on-primary inline-flex items-center gap-1">
+            <span class="font-label text-label-md" data-design-text-token="label-md">Inspect</span>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">expand_less</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-gutter-xs pt-gutter-xs border-t border-outline-variant">
+          <div>
+            <span class="font-label text-label-md text-outline block" data-design-text-token="label-md">ALTITUDE</span>
+            <span id="panel-alt" class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">36,000 ft</span>
+          </div>
+          <div>
+            <span class="font-label text-label-md text-outline block" data-design-text-token="label-md">SPEED</span>
+            <span id="panel-gs" class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">486 kts</span>
+          </div>
+          <div>
+            <span class="font-label text-label-md text-outline block" data-design-text-token="label-md">HEADING</span>
+            <span id="panel-hdg" class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">284°</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SHARED ANDROID BOTTOM NAVIGATION SHELL -->
+      <nav aria-label="Primary navigation" class="bg-surface-container-low border-t border-outline-variant px-gutter-xs pt-gutter-xs pb-gutter-sm">
+        <ul class="grid grid-cols-5 gap-1">
+          <li>
+            <a href="#" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-primary rounded-md">
+              <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">radar</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Map</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface rounded-md">
+              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">search</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Search</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface rounded-md">
+              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">local_airport</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Airports</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface rounded-md">
+              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">bookmark</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Saved</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface rounded-md">
+              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">settings</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Settings</span>
+            </a>
+          </li>
+        </ul>
+        <div class="w-28 h-1 rounded-full bg-outline-variant mx-auto mt-gutter-xs" aria-hidden="true"></div>
+      </nav>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var scale = 1;
+      var mapCanvas = document.getElementById('map-canvas');
+      document.getElementById('zoom-in-btn').addEventListener('click', function () {
+        scale = Math.min(1.8, scale + 0.2);
+        mapCanvas.style.transform = 'scale(' + scale + ')';
+      });
+      document.getElementById('zoom-out-btn').addEventListener('click', function () {
+        scale = Math.max(0.85, scale - 0.2);
+        mapCanvas.style.transform = 'scale(' + scale + ')';
+      });
+      document.getElementById('recenter-btn').addEventListener('click', function () {
+        scale = 1;
+        mapCanvas.style.transform = 'scale(1)';
+      });
+      document.getElementById('layers-btn').addEventListener('click', function () {
+        var pop = document.getElementById('layers-popover');
+        pop.hidden = !pop.hidden;
+      });
+      var markers = document.querySelectorAll('.aircraft-marker');
+      markers.forEach(function (marker) {
+        marker.addEventListener('click', function () {
+          document.getElementById('panel-callsign').textContent = marker.getAttribute('data-callsign');
+          document.getElementById('panel-type').textContent = marker.getAttribute('data-type');
+          document.getElementById('panel-alt').textContent = marker.getAttribute('data-alt');
+          document.getElementById('panel-gs').textContent = marker.getAttribute('data-gs');
+          document.getElementById('panel-hdg').textContent = marker.getAttribute('data-hdg');
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
