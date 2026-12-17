@@ -1,9 +1,12 @@
 package com.example.data.repository
 
+import android.content.Context
 import androidx.compose.runtime.Immutable
 import com.example.data.local.AircraftMetadataDao
 import com.example.data.local.AircraftMetadataEntity
+import com.example.data.local.AirportCatalogLoader
 import com.example.data.local.AirportDao
+import com.example.data.local.AirportEntity
 import com.example.data.local.AirportSeedData
 import com.example.data.local.CachedAircraftDao
 import com.example.data.local.CachedAircraftEntity
@@ -23,9 +26,11 @@ import com.example.domain.model.AircraftMetadata
 import com.example.domain.model.AircraftState
 import com.example.domain.model.Airport
 import com.example.domain.model.AirportFlight
+import com.example.domain.model.FlightRoute
 import com.example.domain.model.MetarReport
 import com.example.domain.model.RecentSearchItem
 import com.example.domain.model.RecentlyViewedItem
+import com.example.domain.model.RouteAirportEndpoint
 import com.example.domain.model.SavedAircraftItem
 import com.example.domain.model.SavedRegion
 import com.example.domain.model.TrackPoint
@@ -36,10 +41,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.cos
 
 @Immutable
@@ -68,6 +75,7 @@ data class AirportBoardData(
 )
 
 class SkyTraceRepository(
+    private val appContext: Context,
     private val apiService: OpenSkyApiService,
     private val enrichmentApi: AviationEnrichmentApi,
     private val airportDao: AirportDao,
@@ -88,11 +96,16 @@ class SkyTraceRepository(
     private val _airportBoards = MutableStateFlow<Map<String, AirportBoardData>>(emptyMap())
     val airportBoards: StateFlow<Map<String, AirportBoardData>> = _airportBoards.asStateFlow()
 
-    private val _aircraftRoutes = MutableStateFlow<Map<String, AirportFlight>>(emptyMap())
-    val aircraftRoutes: StateFlow<Map<String, AirportFlight>> = _aircraftRoutes.asStateFlow()
+    private val _aircraftRoutes = MutableStateFlow<Map<String, FlightRoute>>(emptyMap())
+    val aircraftRoutes: StateFlow<Map<String, FlightRoute>> = _aircraftRoutes.asStateFlow()
 
     private val _loadingEnrichmentIcaos = MutableStateFlow<Set<String>>(emptySet())
     val loadingEnrichmentIcaos: StateFlow<Set<String>> = _loadingEnrichmentIcaos.asStateFlow()
+
+    private val attemptedRouteKeys = ConcurrentHashMap.newKeySet<String>()
+
+    @Volatile
+    private var catalogLookupByCode: Map<String, AirportEntity>? = null
 
     @Volatile
     private var rateLimitUntilMillis: Long = 0L
@@ -134,8 +147,16 @@ class SkyTraceRepository(
         .map { list -> list.associate { it.icaoId.uppercase() to it.toDomain() } }
 
     suspend fun initializeSeedDataAndCache() = withContext(Dispatchers.IO) {
-        if (airportDao.countAirports() == 0) {
-            airportDao.insertAll(AirportSeedData.worldwideAirports)
+        val existingCount = airportDao.countAirports()
+        if (existingCount < AirportCatalogLoader.MIN_CATALOG_THRESHOLD) {
+            val catalog = AirportCatalogLoader.loadFromAssets(appContext)
+            if (catalog.size > existingCount) {
+                airportDao.replaceAll(catalog)
+                indexCatalogEntities(catalog)
+            } else if (existingCount == 0) {
+                airportDao.insertAll(AirportSeedData.worldwideAirports)
+                indexCatalogEntities(AirportSeedData.worldwideAirports)
+            }
         }
         if (savedDao.countSavedRegions() == 0) {
             AirportSeedData.defaultRegions.forEach { savedDao.insertSavedRegion(it) }
@@ -146,6 +167,23 @@ class SkyTraceRepository(
             _aircraftStates.value = domainCached
             _feedStatus.value = FeedStatus.OfflineCached(domainCached.size, "Showing cached positions")
         }
+    }
+
+    private fun indexCatalogEntities(entities: List<AirportEntity>) {
+        val map = HashMap<String, AirportEntity>(entities.size * 3)
+        for (ap in entities) {
+            if (ap.code.isNotBlank()) map[ap.code.uppercase()] = ap
+            if (ap.icao.isNotBlank()) map[ap.icao.uppercase()] = ap
+            if (ap.iata.isNotBlank()) map[ap.iata.uppercase()] = ap
+        }
+        catalogLookupByCode = map
+    }
+
+    private suspend fun getCatalogLookup(): Map<String, AirportEntity> {
+        catalogLookupByCode?.let { if (it.isNotEmpty()) return it }
+        val entities = airportDao.getAllAirports().first()
+        indexCatalogEntities(entities)
+        return catalogLookupByCode.orEmpty()
     }
 
     suspend fun refreshStates(bounds: BoundingBox? = null, pinnedIcao24: String? = null) = withContext(Dispatchers.IO) {
@@ -395,9 +433,51 @@ class SkyTraceRepository(
         }
     }
 
-    suspend fun fetchAircraftRecentRoute(icao24: String) = withContext(Dispatchers.IO) {
-        val key = icao24.lowercase()
-        if (_aircraftRoutes.value.containsKey(key)) return@withContext
+    suspend fun fetchAircraftRoute(
+        icao24: String,
+        callsign: String?,
+        forceRefresh: Boolean = false
+    ) = withContext(Dispatchers.IO) {
+        val key = icao24.trim().lowercase()
+        if (key.isBlank()) return@withContext
+
+        val cleanCallsign = callsign?.trim()?.uppercase()
+            ?.takeIf { it.isNotBlank() && !it.equals(key, ignoreCase = true) && it.all(Char::isLetterOrDigit) }
+
+        val existing = _aircraftRoutes.value[key]
+        if (!forceRefresh && existing != null && (!existing.isHistoricalFallback || cleanCallsign == null)) {
+            return@withContext
+        }
+
+        val attemptToken = "$key|${cleanCallsign.orEmpty()}"
+        if (!forceRefresh && !attemptedRouteKeys.add(attemptToken)) {
+            return@withContext
+        }
+
+        // 1. Live callsign-based route lookup (adsbdb.com primary, hexdb.io secondary)
+        if (cleanCallsign != null) {
+            val adsbdbRoute = runCatching {
+                val resp = enrichmentApi.getAdsbdbRoute(cleanCallsign)
+                if (resp.isSuccessful) {
+                    AviationParsers.parseAdsbdbRoute(key, cleanCallsign, resp.body()?.string().orEmpty())
+                } else null
+            }.getOrNull()
+
+            val liveRoute = adsbdbRoute ?: runCatching {
+                val resp = enrichmentApi.getHexDbRoute(cleanCallsign)
+                if (resp.isSuccessful) {
+                    AviationParsers.parseHexDbRoute(key, cleanCallsign, resp.body()?.string().orEmpty())
+                } else null
+            }.getOrNull()
+
+            if (liveRoute != null && liveRoute.hasAnyEndpoint) {
+                val enriched = enrichRouteWithCatalog(liveRoute)
+                _aircraftRoutes.update { it + (key to enriched) }
+                return@withContext
+            }
+        }
+
+        // 2. Fallback to OpenSky historical flights archive (enriched with local airport catalog)
         try {
             val endSec = System.currentTimeMillis() / 1000L
             val beginSec = endSec - 36L * 3600L
@@ -405,13 +485,56 @@ class SkyTraceRepository(
             if (resp.isSuccessful) {
                 val flights = AviationParsers.parseOpenSkyFlights(resp.body()?.string().orEmpty(), isDeparture = false)
                 flights.firstOrNull { !it.estDepartureAirport.isNullOrBlank() || !it.estArrivalAirport.isNullOrBlank() }
-                    ?.let { route ->
-                        _aircraftRoutes.update { it + (key to route) }
+                    ?.let { flight ->
+                        val fallback = FlightRoute(
+                            icao24 = key,
+                            callsign = cleanCallsign ?: flight.callsign.takeIf { it.isNotBlank() },
+                            origin = flight.estDepartureAirport?.trim()?.uppercase()
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { RouteAirportEndpoint(icao = it) },
+                            destination = flight.estArrivalAirport?.trim()?.uppercase()
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { RouteAirportEndpoint(icao = it) },
+                            departureTimeSec = flight.firstSeenSec.takeIf { it > 0L },
+                            arrivalTimeSec = flight.lastSeenSec.takeIf { it > 0L },
+                            source = "OpenSky Archive",
+                            isHistoricalFallback = true
+                        )
+                        val enriched = enrichRouteWithCatalog(fallback)
+                        _aircraftRoutes.update { it + (key to enriched) }
                     }
             }
         } catch (_: Exception) {
             // Optional enrichment
         }
+    }
+
+    private suspend fun enrichRouteWithCatalog(route: FlightRoute): FlightRoute {
+        val lookup = getCatalogLookup()
+        if (lookup.isEmpty()) return route
+        return route.copy(
+            origin = enrichEndpoint(route.origin, lookup),
+            destination = enrichEndpoint(route.destination, lookup)
+        )
+    }
+
+    private fun enrichEndpoint(
+        endpoint: RouteAirportEndpoint?,
+        lookup: Map<String, AirportEntity>
+    ): RouteAirportEndpoint? {
+        if (endpoint == null) return null
+        val matched = endpoint.icao?.trim()?.uppercase()?.let { lookup[it] }
+            ?: endpoint.iata?.trim()?.uppercase()?.let { lookup[it] }
+            ?: return endpoint
+        return RouteAirportEndpoint(
+            icao = endpoint.icao?.takeIf { it.isNotBlank() } ?: matched.icao.takeIf { it.isNotBlank() },
+            iata = endpoint.iata?.takeIf { it.isNotBlank() } ?: matched.iata.takeIf { it.isNotBlank() },
+            name = endpoint.name?.takeIf { it.isNotBlank() } ?: matched.name.takeIf { it.isNotBlank() },
+            city = endpoint.city?.takeIf { it.isNotBlank() } ?: matched.city.takeIf { it.isNotBlank() },
+            country = endpoint.country?.takeIf { it.isNotBlank() } ?: matched.country.takeIf { it.isNotBlank() },
+            latitude = endpoint.latitude ?: matched.latitude,
+            longitude = endpoint.longitude ?: matched.longitude
+        )
     }
 
     suspend fun toggleSaveAircraft(aircraft: AircraftState, currentlySaved: Boolean) {

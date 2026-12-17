@@ -149,7 +149,11 @@ fun SavedScreen(
     }
 
     val savedAirports = remember(allAirports, savedAirportCodes) {
-        allAirports.filter { savedAirportCodes.contains(it.iata) }
+        allAirports.filter {
+            savedAirportCodes.contains(it.displayCode) ||
+                (it.iata.isNotBlank() && savedAirportCodes.contains(it.iata)) ||
+                savedAirportCodes.contains(it.icao)
+        }
     }
 
     Column(
@@ -423,7 +427,7 @@ fun SavedScreen(
                 item(key = "saved_airports_section") {
                     val savedAirportCounts = remember(liveAircraft, savedAirports) {
                         savedAirports.associate { ap ->
-                            ap.iata to UnitFormatters.countWithinNm(ap.latitude, ap.longitude, liveAircraft, 35.0)
+                            ap.displayCode to UnitFormatters.countWithinNm(ap.latitude, ap.longitude, liveAircraft, 35.0)
                         }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -436,14 +440,14 @@ fun SavedScreen(
                             EmptySavedRow("No saved airports")
                         } else {
                             savedAirports.forEach { ap ->
-                                val count = savedAirportCounts[ap.iata] ?: 0
+                                val count = savedAirportCounts[ap.displayCode] ?: 0
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 52.dp)
                                         .clickable { onViewAirportOnMap(ap) }
                                         .padding(vertical = 8.dp)
-                                        .testTag("saved_airport_card_${ap.iata}"),
+                                        .testTag("saved_airport_card_${ap.displayCode}"),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -455,7 +459,7 @@ fun SavedScreen(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Text(
-                                            text = ap.iata,
+                                            text = ap.displayCode,
                                             style = MaterialTheme.typography.titleMedium,
                                             color = PrimaryWhite
                                         )

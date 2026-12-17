@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -16,6 +17,15 @@ interface AirportDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(airports: List<AirportEntity>)
+
+    @Query("DELETE FROM airports")
+    suspend fun deleteAllAirports()
+
+    @Transaction
+    suspend fun replaceAll(airports: List<AirportEntity>) {
+        deleteAllAirports()
+        insertAll(airports)
+    }
 }
 
 @Dao

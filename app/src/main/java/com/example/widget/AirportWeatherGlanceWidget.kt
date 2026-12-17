@@ -56,8 +56,10 @@ class AirportWeatherGlanceWidget : GlanceAppWidget() {
             val allAirports = db.airportDao().getAllAirports().first().map { it.toDomain() }
                 .ifEmpty { AirportSeedData.worldwideAirports.map { it.toDomain() } }
 
-            val targetIata = savedAirports.firstOrNull()?.iata
-            val airport = allAirports.firstOrNull { it.iata == targetIata }
+            val targetCode = savedAirports.firstOrNull()?.iata
+            val airport = allAirports.firstOrNull {
+                targetCode != null && (it.displayCode == targetCode || it.iata == targetCode || it.icao == targetCode)
+            }
                 ?: allAirports.firstOrNull { it.icao == "EGLL" }
                 ?: allAirports.first()
 
@@ -129,7 +131,7 @@ private fun AirportWeatherWidgetContent(snapshot: AirportWidgetSnapshot) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "${snapshot.airport.icao} · ${snapshot.airport.iata}",
+                text = if (snapshot.airport.iata.isNotBlank()) "${snapshot.airport.icao} · ${snapshot.airport.iata}" else snapshot.airport.icao,
                 style = TextStyle(
                     color = white,
                     fontSize = 14.sp,
@@ -226,8 +228,10 @@ class RefreshAirportWidgetAction : ActionCallback {
                 val savedAirports = db.savedDao().getSavedAirports().first()
                 val allAirports = db.airportDao().getAllAirports().first().map { it.toDomain() }
                     .ifEmpty { AirportSeedData.worldwideAirports.map { it.toDomain() } }
-                val targetIata = savedAirports.firstOrNull()?.iata
-                val airport = allAirports.firstOrNull { it.iata == targetIata }
+                val targetCode = savedAirports.firstOrNull()?.iata
+                val airport = allAirports.firstOrNull {
+                    targetCode != null && (it.displayCode == targetCode || it.iata == targetCode || it.icao == targetCode)
+                }
                     ?: allAirports.firstOrNull { it.icao == "EGLL" }
                     ?: allAirports.first()
 

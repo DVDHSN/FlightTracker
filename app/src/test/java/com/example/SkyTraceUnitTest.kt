@@ -1,8 +1,12 @@
 package com.example
 
+import com.example.data.local.AirportCatalogLoader
+import com.example.data.local.AirportSearchEngine
+import com.example.data.local.AirportViewportFilter
 import com.example.data.remote.AviationParsers
 import com.example.data.remote.OpenSkyParser
 import com.example.data.repository.AircraftInterpolator
+import com.example.data.repository.BoundingBox
 import com.example.domain.model.AircraftCategory
 import com.example.domain.model.AircraftClassifier
 import com.example.domain.model.AircraftMetadata
@@ -18,9 +22,12 @@ import com.example.domain.model.TrackPoint
 import com.example.domain.model.UnitFormatters
 import com.example.ui.map.MercatorProjection
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
 
 class SkyTraceUnitTest {
 
@@ -323,5 +330,135 @@ class SkyTraceUnitTest {
         // Antimeridian check: center at 179.9E, aircraft at -179.9W (~12 nm apart on equator)
         val antiNear = base.copy(icao24 = "anti", latitude = 0.0, longitude = -179.9)
         assertEquals(1, UnitFormatters.countWithinNm(0.0, 179.9, listOf(antiNear, far), 25.0))
+    }
+
+    @Test
+    fun `route parsers decode adsbdb and hexdb payloads accurately`() {
+        val adsbdbJson = """
+            {
+              "response": {
+                "flightroute": {
+                  "callsign": "BAW117",
+                  "callsign_iata": "BA117",
+                  "airline": {"name": "British Airways"},
+                  "origin": {
+                    "icao_code": "EGLL",
+                    "iata_code": "LHR",
+                    "name": "London Heathrow",
+                    "municipality": "London",
+                    "country_name": "United Kingdom",
+                    "latitude": 51.47,
+                    "longitude": -0.4543
+                  },
+                  "destination": {
+                    "icao_code": "KJFK",
+                    "iata_code": "JFK",
+                    "name": "John F. Kennedy Intl",
+                    "municipality": "New York",
+                    "country_name": "United States",
+                    "latitude": 40.6413,
+                    "longitude": -73.7781
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+        val parsedAdsbdb = AviationParsers.parseAdsbdbRoute("40095D", "BAW117", adsbdbJson)
+        assertNotNull(parsedAdsbdb)
+        assertEquals("BAW117", parsedAdsbdb?.callsign)
+        assertEquals("BA117", parsedAdsbdb?.flightNumberIata)
+        assertEquals("British Airways", parsedAdsbdb?.airlineName)
+        assertEquals("LHR", parsedAdsbdb?.origin?.primaryCode)
+        assertEquals("EGLL", parsedAdsbdb?.origin?.icao)
+        assertEquals("JFK", parsedAdsbdb?.destination?.primaryCode)
+        assertTrue(parsedAdsbdb?.hasCompleteCoordinates == true)
+        assertFalse(parsedAdsbdb?.isHistoricalFallback ?: true)
+
+        val compactHexDb = AviationParsers.parseHexDbRoute(
+            icao24 = "40095d",
+            requestedCallsign = "baw117",
+            json = """{"flight":"BAW117","route":"EGLL-KJFK"}"""
+        )
+        assertNotNull(compactHexDb)
+        assertEquals("EGLL", compactHexDb?.origin?.icao)
+        assertEquals("KJFK", compactHexDb?.destination?.icao)
+
+        val nestedHexDb = AviationParsers.parseHexDbRoute(
+            icao24 = "abc123",
+            requestedCallsign = "DAL1",
+            json = """{"callsign":"DAL1","airline":"Delta Air Lines","origin":{"icao":"KJFK","iata":"JFK"},"destination":{"icao":"EDDF","iata":"FRA"}}"""
+        )
+        assertNotNull(nestedHexDb)
+        assertEquals("Delta Air Lines", nestedHexDb?.airlineName)
+        assertEquals("JFK", nestedHexDb?.origin?.primaryCode)
+        assertEquals("FRA", nestedHexDb?.destination?.primaryCode)
+
+        assertNull(AviationParsers.parseHexDbRoute("abc123", "NONE", """{"error":"not found"}"""))
+    }
+
+    @Test
+    fun `airport catalog parser search engine and viewport filter behave correctly`() {
+        val tsv = """
+            # comment line
+            LHR	LHR	EGLL	Heathrow	London	United Kingdom	51.4700	-0.4543	270	1
+            LGW	LGW	EGKK	Gatwick	London	United Kingdom	51.1537	-0.1821	260	2
+            KCMA	-	KCMA	Camarillo	Camarillo	United States	34.2137	-119.0940	260	3
+            KCMA	-	KCMA	Duplicate Ignored	Camarillo	United States	34.2137	-119.0940	260	3
+            JFK	JFK	KJFK	John F Kennedy Intl	New York	United States	40.6413	-73.7781	310	1
+        """.trimIndent()
+
+        val entities = AirportCatalogLoader.parseTsvStream(ByteArrayInputStream(tsv.toByteArray()))
+        assertEquals(4, entities.size)
+        val camarillo = entities.first { it.icao == "KCMA" }
+        assertEquals("", camarillo.iata)
+        assertEquals("KCMA", camarillo.code)
+        assertEquals("KCMA", camarillo.toDomain().displayCode)
+
+        val airports = entities.map { it.toDomain() }
+        val exactIata = AirportSearchEngine.search(airports, "lgw", 51.5, -0.1)
+        assertEquals("LGW", exactIata.first().displayCode)
+
+        val exactCity = AirportSearchEngine.search(airports, "London", 51.5, -0.1)
+        assertEquals(listOf("LHR", "LGW"), exactCity.map { it.displayCode })
+
+        val boundsEurope = BoundingBox(laMin = 49.0, loMin = -4.0, laMax = 54.0, loMax = 2.0)
+        val lowZoom = AirportViewportFilter.selectForMap(
+            airports = airports,
+            bounds = boundsEurope,
+            zoom = 4.0f,
+            selectedAirportCode = "KCMA"
+        )
+        // At zoom 4.0 (tier 1 only in bounds) + explicitly selected KCMA
+        assertEquals(setOf("LHR", "KCMA"), lowZoom.map { it.displayCode }.toSet())
+
+        val highZoom = AirportViewportFilter.selectForMap(
+            airports = airports,
+            bounds = boundsEurope,
+            zoom = 7.5f
+        )
+        assertEquals(setOf("LHR", "LGW"), highZoom.map { it.displayCode }.toSet())
+    }
+
+    @Test
+    fun `bundled airports_catalog tsv asset contains clean worldwide catalog`() {
+        val candidates = listOf(
+            java.io.File("src/main/assets/airports_catalog.tsv"),
+            java.io.File("app/src/main/assets/airports_catalog.tsv")
+        )
+        val tsvFile = candidates.firstOrNull { it.exists() }
+        assertNotNull("Expected airports_catalog.tsv asset to exist", tsvFile)
+
+        val entities = tsvFile!!.inputStream().use { AirportCatalogLoader.parseTsvStream(it) }
+        assertTrue("Expected >= 1500 airports in catalog, got ${entities.size}", entities.size >= 1500)
+        assertEquals("Airport primary codes must be unique", entities.size, entities.map { it.code }.toSet().size)
+        assertTrue(entities.all { it.code.isNotBlank() && it.name.isNotBlank() })
+        assertTrue(entities.all { !it.name.contains("Placeholder", ignoreCase = true) })
+        assertTrue(entities.all { it.iata != "-" && it.icao != "-" })
+        assertTrue(entities.all { it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0 })
+        assertTrue(entities.count { it.airportTier == 1 } >= 100)
+        assertTrue(entities.any { it.iata == "LHR" && it.icao == "EGLL" })
+        assertTrue(entities.any { it.iata == "JFK" && it.icao == "KJFK" })
+        assertTrue(entities.any { it.iata == "SYD" && it.icao == "YSSY" })
+        assertTrue(entities.any { it.iata == "" && it.icao == it.code })
     }
 }

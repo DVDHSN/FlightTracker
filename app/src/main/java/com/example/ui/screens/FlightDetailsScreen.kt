@@ -67,7 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.AircraftMetadata
 import com.example.domain.model.AircraftState
-import com.example.domain.model.AirportFlight
+import com.example.domain.model.FlightRoute
 import com.example.domain.model.TrackPoint
 import com.example.domain.model.UnitFormatters
 import com.example.domain.model.UserPreferences
@@ -95,7 +95,7 @@ fun FlightDetailsScreen(
     savedCallsign: String? = null,
     metadata: AircraftMetadata?,
     isLoadingMetadata: Boolean = false,
-    recentRoute: AirportFlight?,
+    route: FlightRoute?,
     trackPoints: List<TrackPoint>,
     isSaved: Boolean,
     preferences: UserPreferences,
@@ -440,7 +440,8 @@ fun FlightDetailsScreen(
                         .fillMaxWidth()
                         .animateContentSize(
                             animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                        ),
+                        )
+                        .testTag("route_integrity_card"),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
@@ -448,37 +449,118 @@ fun FlightDetailsScreen(
                         style = MaterialTheme.typography.labelMedium,
                         color = OutlineSilver
                     )
-                    if (recentRoute != null) {
+                    if (route != null && route.hasAnyEndpoint) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = route.origin?.primaryCode ?: "—",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = PrimaryWhite
+                                )
+                                route.origin?.secondaryCode?.let { icao ->
+                                    Text(
+                                        text = icao,
+                                        style = SkyTraceMonoStyles.MonoSmall,
+                                        color = OutlineSilver
+                                    )
+                                }
+                                val origDesc = listOfNotNull(
+                                    route.origin?.city?.takeIf { it.isNotBlank() },
+                                    route.origin?.name?.takeIf { it.isNotBlank() && it != route.origin?.city }
+                                ).firstOrNull()
+                                if (!origDesc.isNullOrBlank()) {
+                                    Text(
+                                        text = origDesc,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = OnSurfaceVariantZinc,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                                    contentDescription = "Route direction",
+                                    tint = SignalOrange,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                if (route.hasCompleteCoordinates) {
+                                    val orig = route.origin!!
+                                    val dest = route.destination!!
+                                    val distNm = UnitFormatters.distanceNauticalMiles(
+                                        orig.latitude!!,
+                                        orig.longitude!!,
+                                        dest.latitude!!,
+                                        dest.longitude!!
+                                    )
+                                    Text(
+                                        text = UnitFormatters.formatDistance(distNm, preferences.distanceUnit),
+                                        style = SkyTraceMonoStyles.MonoSmall,
+                                        color = OutlineSilver
+                                    )
+                                }
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = route.destination?.primaryCode ?: "—",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = PrimaryWhite
+                                )
+                                route.destination?.secondaryCode?.let { icao ->
+                                    Text(
+                                        text = icao,
+                                        style = SkyTraceMonoStyles.MonoSmall,
+                                        color = OutlineSilver
+                                    )
+                                }
+                                val destDesc = listOfNotNull(
+                                    route.destination?.city?.takeIf { it.isNotBlank() },
+                                    route.destination?.name?.takeIf { it.isNotBlank() && it != route.destination?.city }
+                                ).firstOrNull()
+                                if (!destDesc.isNullOrBlank()) {
+                                    Text(
+                                        text = destDesc,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = OnSurfaceVariantZinc,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        val metaSub = listOfNotNull(
+                            route.flightNumberIata?.takeIf { it.isNotBlank() },
+                            route.airlineName?.takeIf { it.isNotBlank() },
+                            route.callsign?.takeIf { it.isNotBlank() },
+                            if (route.isHistoricalFallback) "Latest archive leg" else null,
+                            route.source.takeIf { it.isNotBlank() }
+                        ).joinToString(" · ")
+                        if (metaSub.isNotBlank()) {
                             Text(
-                                text = recentRoute.estDepartureAirport ?: "----",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = PrimaryWhite
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                                contentDescription = null,
-                                tint = SignalOrange,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = recentRoute.estArrivalAirport ?: "----",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = PrimaryWhite
+                                text = metaSub,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OnSurfaceVariantZinc
                             )
                         }
-                        Text(
-                            text = "Latest OpenSky leg · ${recentRoute.callsign}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = OnSurfaceVariantZinc
-                        )
                     } else {
                         Text(
-                            text = "Route unavailable",
+                            text = "Route unavailable for this callsign",
                             style = MaterialTheme.typography.bodySmall,
                             color = OnSurfaceVariantZinc
                         )

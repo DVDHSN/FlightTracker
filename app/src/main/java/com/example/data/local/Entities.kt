@@ -11,7 +11,8 @@ import com.example.domain.model.SavedRegion
 
 @Entity(tableName = "airports")
 data class AirportEntity(
-    @PrimaryKey val iata: String,
+    @PrimaryKey val code: String,
+    val iata: String,
     val icao: String,
     val name: String,
     val city: String,
@@ -19,7 +20,8 @@ data class AirportEntity(
     val latitude: Double,
     val longitude: Double,
     val runwayHeadingDeg: Float,
-    val isMajorHub: Boolean
+    val isMajorHub: Boolean,
+    val airportTier: Int = if (isMajorHub) 1 else 3
 ) {
     fun toDomain() = Airport(
         iata = iata,
@@ -30,7 +32,8 @@ data class AirportEntity(
         latitude = latitude,
         longitude = longitude,
         runwayHeadingDeg = runwayHeadingDeg,
-        isMajorHub = isMajorHub
+        isMajorHub = isMajorHub,
+        airportTier = airportTier
     )
 }
 

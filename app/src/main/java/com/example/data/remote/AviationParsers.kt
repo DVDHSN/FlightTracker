@@ -2,7 +2,9 @@ package com.example.data.remote
 
 import com.example.domain.model.AircraftMetadata
 import com.example.domain.model.AirportFlight
+import com.example.domain.model.FlightRoute
 import com.example.domain.model.MetarReport
+import com.example.domain.model.RouteAirportEndpoint
 import com.example.domain.model.SigmetAdvisory
 import com.example.domain.model.SigmetPoint
 import com.example.domain.model.TafForecastPeriod
@@ -469,6 +471,261 @@ object AviationParsers {
             list.sortedByDescending { it.lastSeenSec }
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    fun parseAdsbdbRoute(icao24: String, requestedCallsign: String, json: String): FlightRoute? {
+        if (json.isBlank()) return null
+        return try {
+            val reader = JsonReader.of(Buffer().writeUtf8(json))
+            if (reader.peek() != JsonReader.Token.BEGIN_OBJECT) return null
+
+            var flightRoute: FlightRoute? = null
+            reader.beginObject()
+            while (reader.hasNext()) {
+                when (reader.nextName()) {
+                    "response" -> {
+                        if (reader.peek() == JsonReader.Token.BEGIN_OBJECT) {
+                            reader.beginObject()
+                            while (reader.hasNext()) {
+                                when (reader.nextName()) {
+                                    "flightroute" -> {
+                                        if (reader.peek() == JsonReader.Token.BEGIN_OBJECT) {
+                                            flightRoute = parseFlightRouteObject(
+                                                reader = reader,
+                                                icao24 = icao24,
+                                                fallbackCallsign = requestedCallsign,
+                                                source = "adsbdb.com"
+                                            )
+                                        } else {
+                                            reader.skipValue()
+                                        }
+                                    }
+                                    else -> reader.skipValue()
+                                }
+                            }
+                            reader.endObject()
+                        } else {
+                            reader.skipValue()
+                        }
+                    }
+                    "flightroute" -> {
+                        if (reader.peek() == JsonReader.Token.BEGIN_OBJECT) {
+                            flightRoute = parseFlightRouteObject(
+                                reader = reader,
+                                icao24 = icao24,
+                                fallbackCallsign = requestedCallsign,
+                                source = "adsbdb.com"
+                            )
+                        } else {
+                            reader.skipValue()
+                        }
+                    }
+                    else -> reader.skipValue()
+                }
+            }
+            reader.endObject()
+            flightRoute
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun parseHexDbRoute(icao24: String, requestedCallsign: String, json: String): FlightRoute? {
+        if (json.isBlank()) return null
+        return try {
+            val reader = JsonReader.of(Buffer().writeUtf8(json))
+            if (reader.peek() != JsonReader.Token.BEGIN_OBJECT) return null
+
+            var callsign: String? = null
+            var flightNumberIata: String? = null
+            var airlineName: String? = null
+            var origin: RouteAirportEndpoint? = null
+            var destination: RouteAirportEndpoint? = null
+            var compactRoute: String? = null
+            var hasError = false
+
+            reader.beginObject()
+            while (reader.hasNext()) {
+                when (reader.nextName()) {
+                    "error" -> {
+                        hasError = true
+                        reader.skipValue()
+                    }
+                    "callsign", "flight" -> callsign = reader.nextStringOrNull()?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+                    "callsign_iata" -> flightNumberIata = reader.nextStringOrNull()?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+                    "airline" -> {
+                        airlineName = when (reader.peek()) {
+                            JsonReader.Token.BEGIN_OBJECT -> parseAirlineName(reader)
+                            JsonReader.Token.STRING -> reader.nextStringOrNull()?.trim()?.takeIf { it.isNotBlank() }
+                            else -> {
+                                reader.skipValue()
+                                null
+                            }
+                        }
+                    }
+                    "origin" -> {
+                        if (reader.peek() == JsonReader.Token.BEGIN_OBJECT) {
+                            origin = parseRouteEndpointObject(reader)
+                        } else {
+                            reader.skipValue()
+                        }
+                    }
+                    "destination" -> {
+                        if (reader.peek() == JsonReader.Token.BEGIN_OBJECT) {
+                            destination = parseRouteEndpointObject(reader)
+                        } else {
+                            reader.skipValue()
+                        }
+                    }
+                    "route" -> compactRoute = reader.nextStringOrNull()?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+                    else -> reader.skipValue()
+                }
+            }
+            reader.endObject()
+
+            if (hasError) return null
+
+            if (origin == null && destination == null && !compactRoute.isNullOrBlank()) {
+                val legs = compactRoute.split("-", "/", " ").map { it.trim() }.filter { it.length in 3..4 }
+                if (legs.size >= 2) {
+                    val depCode = legs.first()
+                    val arrCode = legs.last()
+                    origin = endpointFromCode(depCode)
+                    destination = endpointFromCode(arrCode)
+                }
+            }
+
+            if (origin == null && destination == null) return null
+            FlightRoute(
+                icao24 = icao24.lowercase(),
+                callsign = callsign ?: requestedCallsign.trim().uppercase().takeIf { it.isNotBlank() },
+                flightNumberIata = flightNumberIata,
+                airlineName = airlineName,
+                origin = origin,
+                destination = destination,
+                source = "hexdb.io",
+                isHistoricalFallback = false
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun parseFlightRouteObject(
+        reader: JsonReader,
+        icao24: String,
+        fallbackCallsign: String,
+        source: String
+    ): FlightRoute? {
+        var callsign: String? = null
+        var callsignIata: String? = null
+        var airlineName: String? = null
+        var origin: RouteAirportEndpoint? = null
+        var destination: RouteAirportEndpoint? = null
+
+        reader.beginObject()
+        while (reader.hasNext()) {
+            when (reader.nextName()) {
+                "callsign" -> callsign = reader.nextStringOrNull()?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+                "callsign_iata" -> callsignIata = reader.nextStringOrNull()?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+                "airline" -> {
+                    airlineName = when (reader.peek()) {
+                        JsonReader.Token.BEGIN_OBJECT -> parseAirlineName(reader)
+                        JsonReader.Token.STRING -> reader.nextStringOrNull()?.trim()?.takeIf { it.isNotBlank() }
+                        else -> {
+                            reader.skipValue()
+                            null
+                        }
+                    }
+                }
+                "origin" -> {
+                    if (reader.peek() == JsonReader.Token.BEGIN_OBJECT) {
+                        origin = parseRouteEndpointObject(reader)
+                    } else {
+                        reader.skipValue()
+                    }
+                }
+                "destination" -> {
+                    if (reader.peek() == JsonReader.Token.BEGIN_OBJECT) {
+                        destination = parseRouteEndpointObject(reader)
+                    } else {
+                        reader.skipValue()
+                    }
+                }
+                else -> reader.skipValue()
+            }
+        }
+        reader.endObject()
+
+        if (origin == null && destination == null) return null
+        return FlightRoute(
+            icao24 = icao24.lowercase(),
+            callsign = callsign ?: fallbackCallsign.trim().uppercase().takeIf { it.isNotBlank() },
+            flightNumberIata = callsignIata,
+            airlineName = airlineName,
+            origin = origin,
+            destination = destination,
+            source = source,
+            isHistoricalFallback = false
+        )
+    }
+
+    private fun parseAirlineName(reader: JsonReader): String? {
+        var name: String? = null
+        reader.beginObject()
+        while (reader.hasNext()) {
+            when (reader.nextName()) {
+                "name" -> name = reader.nextStringOrNull()?.trim()?.takeIf { it.isNotBlank() }
+                else -> reader.skipValue()
+            }
+        }
+        reader.endObject()
+        return name
+    }
+
+    private fun parseRouteEndpointObject(reader: JsonReader): RouteAirportEndpoint? {
+        var icao: String? = null
+        var iata: String? = null
+        var name: String? = null
+        var city: String? = null
+        var country: String? = null
+        var latitude: Double? = null
+        var longitude: Double? = null
+
+        reader.beginObject()
+        while (reader.hasNext()) {
+            when (reader.nextName()) {
+                "icao_code", "icao" -> icao = reader.nextStringOrNull()?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+                "iata_code", "iata" -> iata = reader.nextStringOrNull()?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+                "name" -> name = reader.nextStringOrNull()?.trim()?.takeIf { it.isNotBlank() }
+                "municipality", "city" -> city = reader.nextStringOrNull()?.trim()?.takeIf { it.isNotBlank() }
+                "country_name", "country" -> country = reader.nextStringOrNull()?.trim()?.takeIf { it.isNotBlank() }
+                "latitude", "lat" -> latitude = reader.nextDoubleOrNull()
+                "longitude", "lon" -> longitude = reader.nextDoubleOrNull()
+                else -> reader.skipValue()
+            }
+        }
+        reader.endObject()
+
+        if (icao.isNullOrBlank() && iata.isNullOrBlank()) return null
+        return RouteAirportEndpoint(
+            icao = icao,
+            iata = iata,
+            name = name,
+            city = city,
+            country = country,
+            latitude = latitude,
+            longitude = longitude
+        )
+    }
+
+    private fun endpointFromCode(code: String): RouteAirportEndpoint {
+        val clean = code.trim().uppercase()
+        return if (clean.length == 4) {
+            RouteAirportEndpoint(icao = clean)
+        } else {
+            RouteAirportEndpoint(iata = clean)
         }
     }
 

@@ -59,6 +59,7 @@ import coil.compose.AsyncImage
 import com.example.domain.model.AircraftMetadata
 import com.example.domain.model.AircraftState
 import com.example.domain.model.DataFreshness
+import com.example.domain.model.FlightRoute
 import com.example.domain.model.RecentlyViewedItem
 import com.example.domain.model.SavedAircraftItem
 import com.example.domain.model.TrackPoint
@@ -87,6 +88,7 @@ fun AircraftDetailsScreen(
     recentItem: RecentlyViewedItem?,
     metadata: AircraftMetadata?,
     isLoadingMetadata: Boolean,
+    flightRoute: FlightRoute? = null,
     trackPoints: List<TrackPoint>,
     isSaved: Boolean,
     isFollowing: Boolean,
@@ -347,6 +349,138 @@ fun AircraftDetailsScreen(
                                         .clip(RoundedCornerShape(4.dp))
                                         .background(BackgroundObsidian.copy(alpha = 0.72f))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (flightRoute != null && flightRoute.hasAnyEndpoint) {
+                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("aircraft_details_route_card"),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "ROUTE",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = OutlineSilver
+                                )
+                                val headerTag = listOfNotNull(
+                                    flightRoute.flightNumberIata?.takeIf { it.isNotBlank() },
+                                    flightRoute.airlineName?.takeIf { it.isNotBlank() }
+                                ).joinToString(" · ")
+                                if (headerTag.isNotBlank()) {
+                                    Text(
+                                        text = headerTag,
+                                        style = SkyTraceMonoStyles.MonoSmall,
+                                        color = OnSurfaceVariantZinc,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = flightRoute.origin?.primaryCode ?: "—",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = PrimaryWhite
+                                    )
+                                    flightRoute.origin?.secondaryCode?.let { icao ->
+                                        Text(
+                                            text = icao,
+                                            style = SkyTraceMonoStyles.MonoSmall,
+                                            color = OutlineSilver
+                                        )
+                                    }
+                                    val origLabel = flightRoute.origin?.city?.takeIf { it.isNotBlank() }
+                                        ?: flightRoute.origin?.name
+                                    if (!origLabel.isNullOrBlank()) {
+                                        Text(
+                                            text = origLabel,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = OnSurfaceVariantZinc,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                                        contentDescription = "Route direction",
+                                        tint = SignalOrange,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    if (flightRoute.hasCompleteCoordinates) {
+                                        val orig = flightRoute.origin!!
+                                        val dest = flightRoute.destination!!
+                                        val distNm = UnitFormatters.distanceNauticalMiles(
+                                            orig.latitude!!,
+                                            orig.longitude!!,
+                                            dest.latitude!!,
+                                            dest.longitude!!
+                                        )
+                                        Text(
+                                            text = UnitFormatters.formatDistance(distNm, preferences.distanceUnit),
+                                            style = SkyTraceMonoStyles.MonoSmall,
+                                            color = OutlineSilver
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.End,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = flightRoute.destination?.primaryCode ?: "—",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = PrimaryWhite
+                                    )
+                                    flightRoute.destination?.secondaryCode?.let { icao ->
+                                        Text(
+                                            text = icao,
+                                            style = SkyTraceMonoStyles.MonoSmall,
+                                            color = OutlineSilver
+                                        )
+                                    }
+                                    val destLabel = flightRoute.destination?.city?.takeIf { it.isNotBlank() }
+                                        ?: flightRoute.destination?.name
+                                    if (!destLabel.isNullOrBlank()) {
+                                        Text(
+                                            text = destLabel,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = OnSurfaceVariantZinc,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            if (flightRoute.isHistoricalFallback) {
+                                Text(
+                                    text = "Latest archive leg · ${flightRoute.callsign ?: displayCallsign}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = OnSurfaceVariantZinc
                                 )
                             }
                         }

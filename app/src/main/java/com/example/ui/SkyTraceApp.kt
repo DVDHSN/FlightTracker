@@ -75,6 +75,7 @@ fun SkyTraceApp(
     val referenceCenter by viewModel.referenceCenter.collectAsStateWithLifecycle()
 
     val airports by viewModel.airports.collectAsStateWithLifecycle()
+    val visibleMapAirports by viewModel.visibleMapAirports.collectAsStateWithLifecycle()
     val savedAircraft by viewModel.savedAircraft.collectAsStateWithLifecycle()
     val savedAirportCodes by viewModel.savedAirportCodes.collectAsStateWithLifecycle()
     val savedRegions by viewModel.savedRegions.collectAsStateWithLifecycle()
@@ -134,8 +135,13 @@ fun SkyTraceApp(
             ) {
                 composable(Routes.LIVE_MAP) {
                     val track = selectedAircraft?.let { sessionTrails[it.icao24].orEmpty() }.orEmpty()
-                    val selectedMapAirport = selectedMapAirportIata?.let { iata ->
-                        airports.firstOrNull { it.iata == iata }
+                    val selectedRoute = selectedAircraft?.let { aircraftRoutes[it.icao24.lowercase()] }
+                    val selectedMapAirport = selectedMapAirportIata?.let { code ->
+                        airports.firstOrNull {
+                            it.displayCode.equals(code, ignoreCase = true) ||
+                                it.iata.equals(code, ignoreCase = true) ||
+                                it.icao.equals(code, ignoreCase = true)
+                        }
                     }
                     val selectedMetadata = selectedAircraft?.let {
                         aircraftMetadataMap[it.icao24.lowercase()]
@@ -149,13 +155,14 @@ fun SkyTraceApp(
                         cameraCommand = cameraCommand,
                         mapBearingDeg = mapBearingDeg,
                         aircraftList = aircraftList,
-                        airports = airports,
+                        airports = visibleMapAirports,
                         selectedAircraft = selectedAircraft,
                         selectedAircraftMetadata = selectedMetadata,
                         selectedTrack = track,
+                        selectedRoute = selectedRoute,
                         selectedMapAirport = selectedMapAirport,
                         selectedAirportMetar = selectedAirportMetar,
-                        isSelectedAirportSaved = selectedMapAirport?.let { savedAirportCodes.contains(it.iata) } == true,
+                        isSelectedAirportSaved = selectedMapAirport?.let { savedAirportCodes.contains(it.displayCode) } == true,
                         airspaceAlerts = airspaceAlerts,
                         preferences = preferences,
                         feedStatus = feedStatus,
@@ -202,6 +209,7 @@ fun SkyTraceApp(
                         onToggleFlightTrails = viewModel::setShowFlightTrails,
                         onToggleDistanceRings = viewModel::setShowDistanceRings,
                         onToggleFlightLabels = viewModel::setShowFlightLabels,
+                        onToggleClustering = viewModel::setAircraftClusteringEnabled,
                         onToggleRadarSpectrum = viewModel::setRadarSpectrumEnabled,
                         onToggleTerrain3d = viewModel::setTerrain3dEnabled,
                         onToggleOverheadWatch = viewModel::setOverheadWatchEnabled,
@@ -232,7 +240,7 @@ fun SkyTraceApp(
                         },
                         onSelectAirport = { ap ->
                             viewModel.focusOnCoordinates(ap.latitude, ap.longitude, zoom = 10.0f)
-                            viewModel.selectMapAirport(ap.iata)
+                            viewModel.selectMapAirport(ap.displayCode)
                             navigateToTab(TopLevelTab.MAP)
                         },
                         onRecordSearch = viewModel::recordSearch,
@@ -252,7 +260,7 @@ fun SkyTraceApp(
                         onLoadAirportEnrichment = viewModel::loadAirportEnrichment,
                         onViewAirportOnMap = { ap ->
                             viewModel.focusOnCoordinates(ap.latitude, ap.longitude, zoom = 11.2f)
-                            viewModel.selectMapAirport(ap.iata)
+                            viewModel.selectMapAirport(ap.displayCode)
                             navigateToTab(TopLevelTab.MAP)
                         },
                         onToggleSaveAirport = viewModel::toggleSaveAirport,
@@ -280,7 +288,7 @@ fun SkyTraceApp(
                         onRemoveSavedAircraft = viewModel::removeSavedAircraft,
                         onViewAirportOnMap = { ap ->
                             viewModel.focusOnCoordinates(ap.latitude, ap.longitude, zoom = 11.2f)
-                            viewModel.selectMapAirport(ap.iata)
+                            viewModel.selectMapAirport(ap.displayCode)
                             navigateToTab(TopLevelTab.MAP)
                         },
                         onOpenRegionOnMap = { region ->
@@ -301,6 +309,7 @@ fun SkyTraceApp(
                         onSetSpeedUnit = viewModel::setSpeedUnit,
                         onSetDistanceUnit = viewModel::setDistanceUnit,
                         onSetShowFlightLabels = viewModel::setShowFlightLabels,
+                        onSetClustering = viewModel::setAircraftClusteringEnabled,
                         onSetShowDistanceRings = viewModel::setShowDistanceRings,
                         onSetShowFlightTrails = viewModel::setShowFlightTrails,
                         onSetRadarSpectrum = viewModel::setRadarSpectrumEnabled,
@@ -331,6 +340,7 @@ fun SkyTraceApp(
                     val recentItem = recentlyViewed.firstOrNull { it.icao24.equals(icao24, ignoreCase = true) }
                     val isSaved = savedItem != null
                     val metadata = aircraftMetadataMap[icao24.lowercase()]
+                    val flightRoute = aircraftRoutes[icao24.lowercase()]
                     val track = sessionTrails[icao24.lowercase()].orEmpty()
                     val isLoadingMeta = loadingEnrichmentIcaos.contains(icao24.lowercase())
                     AircraftDetailsScreen(
@@ -340,6 +350,7 @@ fun SkyTraceApp(
                         recentItem = recentItem,
                         metadata = metadata,
                         isLoadingMetadata = isLoadingMeta,
+                        flightRoute = flightRoute,
                         trackPoints = track,
                         isSaved = isSaved,
                         isFollowing = isFollowingSelected && selectedIcao24 == icao24,
@@ -376,7 +387,7 @@ fun SkyTraceApp(
                     val isSaved = savedItem != null
                     val track = sessionTrails[icao24.lowercase()].orEmpty()
                     val metadata = aircraftMetadataMap[icao24.lowercase()]
-                    val recentRoute = aircraftRoutes[icao24.lowercase()]
+                    val route = aircraftRoutes[icao24.lowercase()]
                     val isLoadingMeta = loadingEnrichmentIcaos.contains(icao24.lowercase())
                     FlightDetailsScreen(
                         icao24 = icao24,
@@ -384,7 +395,7 @@ fun SkyTraceApp(
                         savedCallsign = savedItem?.callsign,
                         metadata = metadata,
                         isLoadingMetadata = isLoadingMeta,
-                        recentRoute = recentRoute,
+                        route = route,
                         trackPoints = track,
                         isSaved = isSaved,
                         preferences = preferences,

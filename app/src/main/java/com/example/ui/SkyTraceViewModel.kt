@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alerts.AirspaceAlertNotifier
+import com.example.data.local.AirportSearchEngine
+import com.example.data.local.AirportViewportFilter
 import com.example.data.local.PreferencesRepository
 import com.example.data.local.SkyTraceDatabase
 import com.example.data.remote.AviationEnrichmentApi
@@ -23,6 +25,7 @@ import com.example.domain.model.AirspaceAlert
 import com.example.domain.model.AlertSeverity
 import com.example.domain.model.AltitudeUnit
 import com.example.domain.model.DistanceUnit
+import com.example.domain.model.FlightRoute
 import com.example.domain.model.MetarReport
 import com.example.domain.model.RecentSearchItem
 import com.example.domain.model.RecentlyViewedItem
@@ -56,6 +59,7 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
     private val database = SkyTraceDatabase.getInstance(application)
     private val preferencesRepo = PreferencesRepository(application)
     private val repository = SkyTraceRepository(
+        appContext = application,
         apiService = OpenSkyApiService.create(),
         enrichmentApi = AviationEnrichmentApi.create(),
         airportDao = database.airportDao(),
@@ -94,7 +98,7 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
 
     val stableAircraft: StateFlow<List<AircraftState>> = repository.aircraftStates
     val airportBoards: StateFlow<Map<String, AirportBoardData>> = repository.airportBoards
-    val aircraftRoutes: StateFlow<Map<String, AirportFlight>> = repository.aircraftRoutes
+    val aircraftRoutes: StateFlow<Map<String, FlightRoute>> = repository.aircraftRoutes
     val feedStatus: StateFlow<FeedStatus> = repository.feedStatus
     val sessionTrails: StateFlow<Map<String, List<TrackPoint>>> = repository.sessionTrails
     val loadingEnrichmentIcaos: StateFlow<Set<String>> = repository.loadingEnrichmentIcaos
@@ -208,6 +212,21 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
         loc ?: LatLon(cam.centerLat, cam.centerLon)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LatLon(51.4700, -0.4543))
 
+    val visibleMapAirports: StateFlow<List<Airport>> = combine(
+        airports,
+        _cameraState,
+        _selectedMapAirportIata
+    ) { allAirports, cam, selectedCode ->
+        AirportViewportFilter.selectForMap(
+            airports = allAirports,
+            bounds = lastVisibleBounds,
+            zoom = cam.zoom,
+            selectedAirportCode = selectedCode
+        )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     init {
         viewModelScope.launch {
             repository.initializeSeedDataAndCache()
@@ -273,6 +292,7 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
                     _selectedIcao24.value = nearest.icao24
                     didInitialSelect = true
                     repository.fetchAircraftMetadata(nearest.icao24)
+                    repository.fetchAircraftRoute(nearest.icao24, nearest.callsign)
                 }
                 val now = System.currentTimeMillis()
                 if (list.isNotEmpty() && now - lastWidgetUpdateMillis >= 15_000L) {
@@ -486,10 +506,11 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
         _isSummaryCollapsed.value = false
         _isFollowPausedByPan.value = false
         val target = displayedAircraft.value.firstOrNull { it.icao24 == icao24 }
+            ?: repository.aircraftStates.value.firstOrNull { it.icao24.equals(icao24, ignoreCase = true) }
         if (target != null) {
             issueCameraCommand(target.latitude, target.longitude, maxOf(_cameraState.value.zoom, 6.5f))
         }
-        loadAircraftDetails(icao24)
+        loadAircraftDetails(icao24, target?.callsign)
     }
 
     fun selectAircraftByIcao(icao24: String?) {
@@ -498,6 +519,7 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
             _selectedMapAirportIata.value = null
         } else {
             val found = displayedAircraft.value.firstOrNull { it.icao24 == icao24 }
+                ?: repository.aircraftStates.value.firstOrNull { it.icao24.equals(icao24, ignoreCase = true) }
             selectAircraft(found)
         }
     }
@@ -511,19 +533,25 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
             _isSummaryCollapsed.value = false
             viewModelScope.launch {
                 repository.recordRecentlyViewed(aircraft)
-                loadAircraftDetails(aircraft.icao24)
+                loadAircraftDetails(aircraft.icao24, aircraft.callsign)
             }
         }
     }
 
-    fun selectMapAirport(iata: String?) {
-        _selectedMapAirportIata.value = iata
-        if (iata != null) {
-            _selectedIcao24.value = null
-            val ap = airports.value.firstOrNull { it.iata == iata }
-            if (ap != null) {
-                loadAirportEnrichment(ap)
+    fun selectMapAirport(code: String?) {
+        val ap = if (code != null) {
+            airports.value.firstOrNull {
+                it.displayCode.equals(code, ignoreCase = true) ||
+                    it.iata.equals(code, ignoreCase = true) ||
+                    it.icao.equals(code, ignoreCase = true)
             }
+        } else null
+        _selectedMapAirportIata.value = ap?.displayCode ?: code
+        if (ap != null) {
+            _selectedIcao24.value = null
+            loadAirportEnrichment(ap)
+        } else if (code != null) {
+            _selectedIcao24.value = null
         }
     }
 
@@ -534,12 +562,15 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun loadAircraftDetails(icao24: String) {
+    fun loadAircraftDetails(icao24: String, callsign: String? = null) {
         if (icao24.isBlank()) return
+        val resolvedCallsign = callsign
+            ?: displayedAircraft.value.firstOrNull { it.icao24.equals(icao24, ignoreCase = true) }?.callsign
+            ?: repository.aircraftStates.value.firstOrNull { it.icao24.equals(icao24, ignoreCase = true) }?.callsign
         viewModelScope.launch {
             repository.fetchAircraftTrack(icao24)
             repository.fetchAircraftMetadata(icao24)
-            repository.fetchAircraftRecentRoute(icao24)
+            repository.fetchAircraftRoute(icao24, resolvedCallsign)
         }
     }
 
@@ -615,13 +646,17 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
             return false
         }
         val exactAirport = airports.value.firstOrNull {
-            it.iata.equals(q, ignoreCase = true) ||
-                it.icao.equals(q, ignoreCase = true) ||
+            (it.iata.isNotBlank() && it.iata.equals(q, ignoreCase = true)) ||
+                (it.icao.isNotBlank() && it.icao.equals(q, ignoreCase = true)) ||
                 it.city.equals(lower, ignoreCase = true)
-        }
+        } ?: if (q.length >= 3) {
+            val ref = referenceCenter.value
+            AirportSearchEngine.search(airports.value, q, ref.lat, ref.lon, limit = 1)
+                .firstOrNull { it.city.equals(q, ignoreCase = true) || it.name.equals(q, ignoreCase = true) }
+        } else null
         if (exactAirport != null) {
             focusOnCoordinates(exactAirport.latitude, exactAirport.longitude, zoom = 10.5f)
-            selectMapAirport(exactAirport.iata)
+            selectMapAirport(exactAirport.displayCode)
             recordSearch(q)
             return false
         }
@@ -706,4 +741,5 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
     fun setOverheadWatchEnabled(enabled: Boolean) = viewModelScope.launch { preferencesRepo.setOverheadWatchEnabled(enabled) }
     fun setOverheadWatchRadiusNm(radiusNm: Int) = viewModelScope.launch { preferencesRepo.setOverheadWatchRadiusNm(radiusNm) }
     fun setSquawkAlertsEnabled(enabled: Boolean) = viewModelScope.launch { preferencesRepo.setSquawkAlertsEnabled(enabled) }
+    fun setAircraftClusteringEnabled(enabled: Boolean) = viewModelScope.launch { preferencesRepo.setAircraftClusteringEnabled(enabled) }
 }

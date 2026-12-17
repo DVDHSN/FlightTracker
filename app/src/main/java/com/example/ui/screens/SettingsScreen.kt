@@ -86,6 +86,7 @@ fun SettingsScreen(
     onSetOverheadWatch: (Boolean) -> Unit,
     onSetOverheadRadius: (Int) -> Unit,
     onSetSquawkAlerts: (Boolean) -> Unit,
+    onSetClustering: (Boolean) -> Unit,
     onSetRefreshInterval: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -214,6 +215,13 @@ fun SettingsScreen(
                             checked = preferences.trackUpEnabled,
                             onCheckedChange = onSetTrackUp,
                             testTag = "toggle_track_up"
+                        )
+                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        SettingsSwitchItem(
+                            title = "Aircraft Clustering",
+                            checked = preferences.aircraftClusteringEnabled,
+                            onCheckedChange = onSetClustering,
+                            testTag = "toggle_aircraft_clustering"
                         )
                         HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
                     }

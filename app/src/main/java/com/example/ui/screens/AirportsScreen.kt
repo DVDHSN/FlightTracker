@@ -58,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.local.AirportSearchEngine
 import com.example.data.repository.AirportBoardData
 import com.example.domain.model.AircraftState
 import com.example.domain.model.Airport
@@ -108,28 +109,29 @@ fun AirportsScreen(
     var inspectedAirport by remember { mutableStateOf<Airport?>(null) }
 
     val sortedAirports = remember(airports, referenceCenter, filterQuery) {
-        val q = filterQuery.trim().lowercase()
-        airports
-            .filter { ap ->
-                q.isEmpty() ||
-                    ap.iata.lowercase().contains(q) ||
-                    ap.icao.lowercase().contains(q) ||
-                    ap.name.lowercase().contains(q) ||
-                    ap.city.lowercase().contains(q) ||
-                    ap.country.lowercase().contains(q)
-            }
-            .sortedBy {
+        val q = filterQuery.trim()
+        if (q.isEmpty()) {
+            airports.sortedBy {
                 UnitFormatters.distanceNauticalMiles(referenceCenter.lat, referenceCenter.lon, it.latitude, it.longitude)
             }
+        } else {
+            AirportSearchEngine.search(
+                airports = airports,
+                query = q,
+                refLat = referenceCenter.lat,
+                refLon = referenceCenter.lon,
+                limit = 40
+            )
+        }
     }
 
     val nearestHub = sortedAirports.firstOrNull { it.isMajorHub } ?: sortedAirports.firstOrNull()
     val nearbyGrid = remember(sortedAirports, nearestHub) {
-        sortedAirports.filter { it.iata != nearestHub?.iata }.take(16)
+        sortedAirports.filter { it.displayCode != nearestHub?.displayCode }.take(20)
     }
     val nearbyCounts = remember(aircraftList, nearbyGrid) {
         nearbyGrid.associate { ap ->
-            ap.iata to UnitFormatters.countWithinNm(ap.latitude, ap.longitude, aircraftList, 35.0)
+            ap.displayCode to UnitFormatters.countWithinNm(ap.latitude, ap.longitude, aircraftList, 35.0)
         }
     }
 
@@ -203,7 +205,7 @@ fun AirportsScreen(
                         nearestHub.latitude,
                         nearestHub.longitude
                     )
-                    val isSaved = savedAirportCodes.contains(nearestHub.iata)
+                    val isSaved = savedAirportCodes.contains(nearestHub.displayCode)
                     val metar = metarMap[nearestHub.icao.uppercase()]
                     val board = airportBoards[nearestHub.icao.uppercase()]
 
@@ -275,7 +277,7 @@ fun AirportsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = nearestHub.iata,
+                                    text = nearestHub.displayCode,
                                     style = MaterialTheme.typography.headlineSmall,
                                     color = PrimaryWhite
                                 )
@@ -289,14 +291,14 @@ fun AirportsScreen(
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(
-                                    onClick = { onToggleSaveAirport(nearestHub.iata) },
+                                    onClick = { onToggleSaveAirport(nearestHub.displayCode) },
                                     modifier = Modifier
                                         .size(48.dp)
                                         .testTag("save_nearest_hub_button")
                                 ) {
                                     Icon(
                                         imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                        contentDescription = "Save ${nearestHub.iata} airport",
+                                        contentDescription = "Save ${nearestHub.displayCode} airport",
                                         tint = PrimaryWhite,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -309,7 +311,7 @@ fun AirportsScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Radar,
-                                        contentDescription = "View ${nearestHub.iata} on map",
+                                        contentDescription = "View ${nearestHub.displayCode} on map",
                                         tint = SignalOrange,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -343,7 +345,7 @@ fun AirportsScreen(
                     )
                 }
 
-                items(nearbyGrid.size, key = { idx -> nearbyGrid[idx].iata }) { idx ->
+                items(nearbyGrid.size, key = { idx -> nearbyGrid[idx].displayCode }) { idx ->
                     val ap = nearbyGrid[idx]
                     val dist = remember(referenceCenter, ap) {
                         UnitFormatters.distanceNauticalMiles(
@@ -356,7 +358,7 @@ fun AirportsScreen(
                     NearbyAirportListRow(
                         airport = ap,
                         distanceText = UnitFormatters.formatDistance(dist, preferences.distanceUnit),
-                        flightsCount = nearbyCounts[ap.iata] ?: 0,
+                        flightsCount = nearbyCounts[ap.displayCode] ?: 0,
                         metarCategory = metarMap[ap.icao.uppercase()]?.flightCategory,
                         onClick = { inspectedAirport = ap },
                         modifier = Modifier.animateItem()
@@ -384,7 +386,7 @@ fun AirportsScreen(
         }
         val metar = metarMap[ap.icao.uppercase()]
         val board = airportBoards[ap.icao.uppercase()]
-        val isSaved = savedAirportCodes.contains(ap.iata)
+        val isSaved = savedAirportCodes.contains(ap.displayCode)
 
         ModalBottomSheet(
             onDismissRequest = { inspectedAirport = null },
@@ -411,7 +413,7 @@ fun AirportsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "${ap.iata} / ${ap.icao}",
+                                text = if (ap.iata.isNotBlank()) "${ap.iata} / ${ap.icao}" else ap.icao,
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = PrimaryWhite
                             )
@@ -427,12 +429,12 @@ fun AirportsScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         IconButton(
-                            onClick = { onToggleSaveAirport(ap.iata) },
+                            onClick = { onToggleSaveAirport(ap.displayCode) },
                             modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                contentDescription = "Save ${ap.iata} airport",
+                                contentDescription = "Save ${ap.displayCode} airport",
                                 tint = PrimaryWhite
                             )
                         }
@@ -490,14 +492,14 @@ fun AirportsScreen(
                 )
 
                 PrimaryActionButton(
-                    text = "View ${ap.iata} on Live Map",
+                    text = "View ${ap.displayCode} on Live Map",
                     leadingIcon = Icons.Outlined.Radar,
                     onClick = {
                         inspectedAirport = null
                         onViewAirportOnMap(ap)
                     },
                     minHeightDp = 48,
-                    testTag = "sheet_view_airport_${ap.iata}",
+                    testTag = "sheet_view_airport_${ap.displayCode}",
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -584,7 +586,7 @@ private fun AirportOperationsBoard(
                         if (c > 0) " ($c)" else ""
                     }
                 }
-                Triple(tab, "${tab.label}$countSuffix", "airport_board_${airport.iata}_${tab.name.lowercase()}")
+                Triple(tab, "${tab.label}$countSuffix", "airport_board_${airport.displayCode}_${tab.name.lowercase()}")
             },
             selected = activeTab,
             onSelect = { activeTab = it }
@@ -789,7 +791,7 @@ private fun NearbyAirportListRow(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .testTag("airport_bento_${airport.iata}")
+            .testTag("airport_bento_${airport.displayCode}")
     ) {
         Row(
             modifier = Modifier
@@ -807,7 +809,7 @@ private fun NearbyAirportListRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = airport.iata,
+                    text = airport.displayCode,
                     style = MaterialTheme.typography.titleMedium,
                     color = PrimaryWhite
                 )

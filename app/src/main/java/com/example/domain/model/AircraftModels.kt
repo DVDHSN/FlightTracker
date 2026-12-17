@@ -57,7 +57,8 @@ data class UserPreferences(
     val overheadWatchEnabled: Boolean = false,
     val overheadWatchRadiusNm: Int = 25,
     val squawkAlertsEnabled: Boolean = true,
-    val savedTakeoffAlertsEnabled: Boolean = true
+    val savedTakeoffAlertsEnabled: Boolean = true,
+    val aircraftClusteringEnabled: Boolean = true
 )
 
 @Immutable
@@ -137,6 +138,54 @@ data class AirportFlight(
     val lastSeenSec: Long,
     val isDeparture: Boolean
 )
+
+@Immutable
+data class RouteAirportEndpoint(
+    val icao: String? = null,
+    val iata: String? = null,
+    val name: String? = null,
+    val city: String? = null,
+    val country: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null
+) {
+    val primaryCode: String
+        get() = iata?.takeIf { it.isNotBlank() }
+            ?: icao?.takeIf { it.isNotBlank() }
+            ?: "—"
+
+    val secondaryCode: String?
+        get() = if (!iata.isNullOrBlank() && !icao.isNullOrBlank()) icao else null
+
+    val hasCoordinates: Boolean
+        get() = latitude != null && longitude != null
+}
+
+@Immutable
+data class FlightRoute(
+    val icao24: String,
+    val callsign: String? = null,
+    val flightNumberIata: String? = null,
+    val airlineName: String? = null,
+    val origin: RouteAirportEndpoint? = null,
+    val destination: RouteAirportEndpoint? = null,
+    val departureTimeSec: Long? = null,
+    val arrivalTimeSec: Long? = null,
+    val source: String = "",
+    val isHistoricalFallback: Boolean = false
+) {
+    val hasOrigin: Boolean
+        get() = origin != null && (!origin.icao.isNullOrBlank() || !origin.iata.isNullOrBlank())
+
+    val hasDestination: Boolean
+        get() = destination != null && (!destination.icao.isNullOrBlank() || !destination.iata.isNullOrBlank())
+
+    val hasAnyEndpoint: Boolean
+        get() = hasOrigin || hasDestination
+
+    val hasCompleteCoordinates: Boolean
+        get() = origin?.hasCoordinates == true && destination?.hasCoordinates == true
+}
 
 @Immutable
 data class MetarReport(
@@ -232,8 +281,12 @@ data class Airport(
     val latitude: Double,
     val longitude: Double,
     val runwayHeadingDeg: Float = 90f,
-    val isMajorHub: Boolean = false
-)
+    val isMajorHub: Boolean = false,
+    val airportTier: Int = if (isMajorHub) 1 else 3
+) {
+    val displayCode: String
+        get() = iata.ifBlank { icao }
+}
 
 @Immutable
 data class SavedAircraftItem(

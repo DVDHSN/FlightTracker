@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.local.AirportSearchEngine
 import com.example.domain.model.AircraftMetadata
 import com.example.domain.model.AircraftState
 import com.example.domain.model.Airport
@@ -137,33 +138,25 @@ fun SearchScreen(
         }
     }
 
-    val matchingAirports = remember(airports, q, activeFilter) {
+    val matchingAirports = remember(airports, q, referenceCenter, activeFilter) {
         if (activeFilter == SearchCategoryFilter.FLIGHTS ||
             activeFilter == SearchCategoryFilter.EMERGENCY
         ) {
             emptyList()
         } else {
-            airports.filter { ap ->
-                q.isEmpty() ||
-                    ap.iata.lowercase().contains(q) ||
-                    ap.icao.lowercase().contains(q) ||
-                    ap.name.lowercase().contains(q) ||
-                    ap.city.lowercase().contains(q) ||
-                    ap.country.lowercase().contains(q)
-            }.sortedBy {
-                UnitFormatters.distanceNauticalMiles(
-                    referenceCenter.lat,
-                    referenceCenter.lon,
-                    it.latitude,
-                    it.longitude
-                )
-            }.take(20)
+            AirportSearchEngine.search(
+                airports = airports,
+                query = q,
+                refLat = referenceCenter.lat,
+                refLon = referenceCenter.lon,
+                limit = if (q.isEmpty()) 20 else 25
+            )
         }
     }
 
     val nearbyAirportCounts = remember(aircraftList, matchingAirports) {
         matchingAirports.associate { ap ->
-            ap.iata to UnitFormatters.countWithinNm(ap.latitude, ap.longitude, aircraftList, 35.0)
+            ap.displayCode to UnitFormatters.countWithinNm(ap.latitude, ap.longitude, aircraftList, 35.0)
         }
     }
 
@@ -390,14 +383,14 @@ fun SearchScreen(
                 )
             }
 
-            items(matchingAirports, key = { "ap_${it.iata}" }) { ap ->
-                val nearbyCount = nearbyAirportCounts[ap.iata] ?: 0
+            items(matchingAirports, key = { "ap_${it.displayCode}" }) { ap ->
+                val nearbyCount = nearbyAirportCounts[ap.displayCode] ?: 0
                 SearchAirportRow(
                     airport = ap,
                     nearbyFlights = nearbyCount,
                     onClick = {
                         if (query.isNotBlank()) onRecordSearch(query)
-                        else onRecordSearch(ap.iata)
+                        else onRecordSearch(ap.displayCode)
                         onSelectAirport(ap)
                     },
                     modifier = Modifier.animateItem()
@@ -515,7 +508,7 @@ private fun SearchAirportRow(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .testTag("search_airport_row_${airport.iata}")
+            .testTag("search_airport_row_${airport.displayCode}")
     ) {
         Row(
             modifier = Modifier
@@ -530,15 +523,16 @@ private fun SearchAirportRow(
                     .padding(end = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                val codeLabel = if (airport.iata.isNotBlank()) "${airport.iata} / ${airport.icao}" else airport.icao
                 Text(
-                    text = "${airport.iata} · ${airport.city}",
+                    text = "$codeLabel · ${airport.city}",
                     style = MaterialTheme.typography.titleMedium,
                     color = PrimaryWhite,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = airport.country,
+                    text = if (airport.name.isNotBlank()) "${airport.name} · ${airport.country}" else airport.country,
                     style = MaterialTheme.typography.bodySmall,
                     color = OnSurfaceVariantZinc,
                     maxLines = 1,

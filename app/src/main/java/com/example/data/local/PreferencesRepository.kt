@@ -36,6 +36,7 @@ class PreferencesRepository(private val context: Context) {
         val OVERHEAD_RADIUS_NM = intPreferencesKey("overhead_watch_radius_nm")
         val SQUAWK_ALERTS = booleanPreferencesKey("squawk_alerts_enabled")
         val SAVED_TAKEOFF_ALERTS = booleanPreferencesKey("saved_takeoff_alerts_enabled")
+        val AIRCRAFT_CLUSTERING = booleanPreferencesKey("aircraft_clustering_enabled")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -62,7 +63,8 @@ class PreferencesRepository(private val context: Context) {
             overheadWatchEnabled = prefs[Keys.OVERHEAD_WATCH] ?: false,
             overheadWatchRadiusNm = prefs[Keys.OVERHEAD_RADIUS_NM] ?: 25,
             squawkAlertsEnabled = prefs[Keys.SQUAWK_ALERTS] ?: true,
-            savedTakeoffAlertsEnabled = prefs[Keys.SAVED_TAKEOFF_ALERTS] ?: true
+            savedTakeoffAlertsEnabled = prefs[Keys.SAVED_TAKEOFF_ALERTS] ?: true,
+            aircraftClusteringEnabled = prefs[Keys.AIRCRAFT_CLUSTERING] ?: true
         )
     }
 
@@ -132,5 +134,9 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setSavedTakeoffAlertsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.SAVED_TAKEOFF_ALERTS] = enabled }
+    }
+
+    suspend fun setAircraftClusteringEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.AIRCRAFT_CLUSTERING] = enabled }
     }
 }

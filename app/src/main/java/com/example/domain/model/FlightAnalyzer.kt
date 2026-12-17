@@ -114,8 +114,10 @@ object FlightAnalyzer {
                 val alt = ac.effectiveAltitudeMeters ?: Double.MAX_VALUE
                 if (alt in 120.0..1300.0 && (vRate ?: 0.0) > 6.5) {
                     val minAltInTrail = recent.mapNotNull { it.baroAltitudeMeters }.minOrNull() ?: alt
-                    val nearAirport = airports.any {
-                        UnitFormatters.distanceNauticalMiles(it.latitude, it.longitude, ac.latitude, ac.longitude) <= 6.5
+                    val nearAirport = airports.any { ap ->
+                        abs(ap.latitude - ac.latitude) <= 0.15 &&
+                            abs(ap.longitude - ac.longitude) <= 0.30 &&
+                            UnitFormatters.distanceNauticalMiles(ap.latitude, ap.longitude, ac.latitude, ac.longitude) <= 6.5
                     }
                     if (nearAirport && minAltInTrail < 950.0) {
                         result[ac.icao24] = FlightAnomaly(

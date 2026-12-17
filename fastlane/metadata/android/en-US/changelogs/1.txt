@@ -1,0 +1,6 @@
+Initial open-source release (v1.0):
+- Live ADS-B radar map with MapLibre Native and OpenFreeMap dark vector tiles
+- Aircraft telemetry, HexDB airframe metadata, Planespotters photos, and track replay
+- Worldwide airport directory, METAR weather, and Nearby/Arrivals/Departures boards
+- Unified search, Overhead Now, saved flights/airports/regions, and Overhead Watch / emergency squawk alerts
+- Jetpack Glance home-screen widgets for live traffic and airport weather

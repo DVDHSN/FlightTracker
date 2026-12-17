@@ -13,6 +13,12 @@ interface AviationEnrichmentApi {
     @GET("https://hexdb.io/api/v1/aircraft/{icao24}")
     suspend fun getHexDbAircraft(@Path("icao24") icao24: String): Response<ResponseBody>
 
+    @GET("https://api.adsbdb.com/v0/callsign/{callsign}")
+    suspend fun getAdsbdbRoute(@Path("callsign") callsign: String): Response<ResponseBody>
+
+    @GET("https://hexdb.io/api/v1/route/icao/{callsign}")
+    suspend fun getHexDbRoute(@Path("callsign") callsign: String): Response<ResponseBody>
+
     @GET("https://api.planespotters.net/pub/photos/hex/{icao24}")
     suspend fun getPlanespottersPhoto(@Path("icao24") icao24: String): Response<ResponseBody>
 

@@ -1,0 +1,26 @@
+FlightTracker is an open-source Android app for monitoring live ADS-B aircraft traffic and airport conditions with no account, ads, analytics, or backend tracking.
+
+Features:
+
+Live Radar & Traffic Tracking
+* Dark OpenFreeMap vector radar map powered by MapLibre Native with 3D building extrusions, airport markers, range rings, and an overhead-watch ring.
+* Live OpenSky Network ADS-B state vectors with viewport-scoped queries, dead-reckoning interpolation between polls, and LIVE / DELAYED / STALE / CACHED status indicators.
+* Traffic filters for All, Airborne, High Alt, Climbing, Descending, Heavy, Heli, and Alerts 7xxx.
+* Optional flight trails, distance rings, flight labels, radar spectrum, Track-Up mode, a bearing/distance/ETE measure tool, Follow mode, and Android Picture-in-Picture.
+
+Aircraft & Flight Details
+* Registration, ICAO type code, model, and operator lookup via HexDB, plus aircraft photography with photographer attribution via Planespotters.net.
+* Live altitude, speed, heading, vertical rate, and squawk telemetry.
+* Interactive track replay with timeline scrubber, altitude profile, and recent-route lookup via OpenSky.
+
+Airports, Weather & Search
+* Worldwide airport directory with nearest-hub sorting, MapLibre runway preview, and live METAR weather observations from AviationWeather.gov.
+* Airport traffic boards for Nearby, Arrivals, and Departures.
+* Search across callsigns, registrations, ICAO24 hex codes, squawks, aircraft types, flight levels, and airports, plus an Overhead Now nearest-aircraft card.
+
+Saved Items, Alerts & Widgets
+* Saved flights, airports, and custom map regions stored locally on-device with Room and DataStore.
+* Configurable Overhead Watch radius and emergency-squawk alerts (7500, 7600, 7700) with local notifications.
+* Jetpack Glance home-screen widgets for radar traffic summary and airport weather/crosswind conditions.
+
+Operational Note: ADS-B and weather data are sourced from public third-party endpoints (OpenSky Network, OpenFreeMap, HexDB, Planespotters.net, AviationWeather.gov, RainViewer) and are intended for educational and plane-spotting use only, not flight planning or navigation.

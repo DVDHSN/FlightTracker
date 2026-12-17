@@ -99,6 +99,7 @@ import com.example.domain.model.AircraftState
 import com.example.domain.model.Airport
 import com.example.domain.model.AirspaceAlert
 import com.example.domain.model.DataFreshness
+import com.example.domain.model.FlightRoute
 import com.example.domain.model.MetarReport
 import com.example.domain.model.TrackPoint
 import com.example.domain.model.TrafficFilter
@@ -133,6 +134,7 @@ fun LiveMapScreen(
     selectedAircraft: AircraftState?,
     selectedAircraftMetadata: AircraftMetadata?,
     selectedTrack: List<TrackPoint>,
+    selectedRoute: FlightRoute? = null,
     selectedMapAirport: Airport?,
     selectedAirportMetar: MetarReport?,
     isSelectedAirportSaved: Boolean,
@@ -168,6 +170,7 @@ fun LiveMapScreen(
     onToggleFlightTrails: (Boolean) -> Unit,
     onToggleDistanceRings: (Boolean) -> Unit,
     onToggleFlightLabels: (Boolean) -> Unit,
+    onToggleClustering: (Boolean) -> Unit,
     onToggleRadarSpectrum: (Boolean) -> Unit,
     onToggleTerrain3d: (Boolean) -> Unit,
     onToggleOverheadWatch: (Boolean) -> Unit,
@@ -229,9 +232,11 @@ fun LiveMapScreen(
             airports = airports,
             selectedAircraft = selectedAircraft,
             selectedTrack = selectedTrack,
+            selectedRoute = selectedRoute,
             showFlightTrails = preferences.showFlightTrails,
             showDistanceRings = preferences.showDistanceRings,
             showFlightLabels = preferences.showFlightLabels,
+            aircraftClusteringEnabled = preferences.aircraftClusteringEnabled,
             radarSpectrumEnabled = preferences.radarSpectrumEnabled,
             terrain3dEnabled = preferences.terrain3dEnabled,
             overheadWatchEnabled = preferences.overheadWatchEnabled,
@@ -615,6 +620,12 @@ fun LiveMapScreen(
                             testTag = "layer_labels_checkbox"
                         )
                         LayerCheckboxRow(
+                            label = "Clustering",
+                            checked = preferences.aircraftClusteringEnabled,
+                            onCheckedChange = onToggleClustering,
+                            testTag = "layer_clustering_checkbox"
+                        )
+                        LayerCheckboxRow(
                             label = "Spectrum",
                             checked = preferences.radarSpectrumEnabled,
                             onCheckedChange = onToggleRadarSpectrum,
@@ -820,7 +831,7 @@ fun LiveMapScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             selectedMapAirport?.let { airport ->
-                val nearbyCount = remember(aircraftList, airport.iata) {
+                val nearbyCount = remember(aircraftList, airport.displayCode) {
                     UnitFormatters.countWithinNm(airport.latitude, airport.longitude, aircraftList, 35.0)
                 }
                 MapAirportQuickCard(
@@ -829,7 +840,7 @@ fun LiveMapScreen(
                     nearbyFlights = nearbyCount,
                     isSaved = isSelectedAirportSaved,
                     onDismiss = onDismissAirportSheet,
-                    onToggleSave = { onToggleSaveAirport(airport.iata) },
+                    onToggleSave = { onToggleSaveAirport(airport.displayCode) },
                     onZoomRunways = { onZoomIntoAirport(airport) },
                     onOpenBoard = onOpenAirportsScreen
                 )
@@ -848,6 +859,7 @@ fun LiveMapScreen(
                 SelectedAircraftSummaryCard(
                     aircraft = ac,
                     metadata = selectedAircraftMetadata,
+                    route = selectedRoute,
                     preferences = preferences,
                     isCollapsed = isSummaryCollapsed,
                     isFollowing = isFollowingSelected,
@@ -964,7 +976,7 @@ private fun MapAirportQuickCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "${airport.iata} / ${airport.icao}",
+                            text = if (airport.iata.isNotBlank()) "${airport.iata} / ${airport.icao}" else airport.icao,
                             style = MaterialTheme.typography.titleLarge,
                             color = PrimaryWhite
                         )
@@ -1183,6 +1195,7 @@ private fun LayerCheckboxRow(
 private fun SelectedAircraftSummaryCard(
     aircraft: AircraftState,
     metadata: AircraftMetadata?,
+    route: FlightRoute? = null,
     preferences: UserPreferences,
     isCollapsed: Boolean,
     isFollowing: Boolean,
@@ -1196,6 +1209,12 @@ private fun SelectedAircraftSummaryCard(
         metadata?.typeCode ?: metadata?.registration,
         metadata?.operatorName ?: aircraft.originCountry
     ).joinToString(" · ")
+    val routeLine = if (route != null && route.hasAnyEndpoint) {
+        val orig = route.origin?.primaryCode ?: "—"
+        val dest = route.destination?.primaryCode ?: "—"
+        val flightTag = route.flightNumberIata?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+        "$orig → $dest$flightTag"
+    } else null
     val borderColor by animateColorAsState(
         targetValue = when {
             aircraft.isEmergencySquawk -> SignalOrange
@@ -1252,6 +1271,15 @@ private fun SelectedAircraftSummaryCard(
                                     color = SignalOrange
                                 )
                             }
+                        }
+                        if (routeLine != null) {
+                            Text(
+                                text = routeLine,
+                                style = SkyTraceMonoStyles.MonoSmall,
+                                color = SignalOrange,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         if (metaLine.isNotBlank()) {
                             Text(

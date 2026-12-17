@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.repository.BoundingBox
 import com.example.domain.model.AircraftState
 import com.example.domain.model.Airport
+import com.example.domain.model.FlightRoute
 import com.example.domain.model.TrackPoint
 import com.example.ui.theme.BackgroundObsidian
 import kotlinx.coroutines.Dispatchers
@@ -71,17 +72,23 @@ data class CameraCommand(
 private const val SRC_RINGS = "skytrace-rings-src"
 private const val SRC_WATCH_RING = "skytrace-watch-ring-src"
 private const val SRC_AIRPORTS = "skytrace-airports-src"
+private const val SRC_ROUTE_ARC = "skytrace-route-arc-src"
+private const val SRC_ROUTE_ENDPOINTS = "skytrace-route-endpoints-src"
 private const val SRC_TRAIL_PAST = "skytrace-trail-past-src"
 private const val SRC_TRAIL_FWD = "skytrace-trail-fwd-src"
 private const val SRC_MEASURE = "skytrace-measure-src"
 private const val SRC_MEASURE_PTS = "skytrace-measure-pts-src"
 private const val SRC_AIRCRAFT = "skytrace-aircraft-src"
+private const val SRC_AIRCRAFT_UNCLUSTERED = "skytrace-aircraft-raw-src"
 private const val SRC_SELECTED = "skytrace-selected-src"
 
 private const val LYR_RINGS = "skytrace-rings-lyr"
 private const val LYR_WATCH_RING = "skytrace-watch-ring-lyr"
 private const val LYR_AIRPORTS_CIRCLE = "skytrace-airports-circle-lyr"
 private const val LYR_AIRPORTS_LABEL = "skytrace-airports-label-lyr"
+private const val LYR_ROUTE_ARC = "skytrace-route-arc-lyr"
+private const val LYR_ROUTE_ENDPOINTS = "skytrace-route-endpoints-lyr"
+private const val LYR_ROUTE_ENDPOINT_LABELS = "skytrace-route-endpoint-labels-lyr"
 private const val LYR_TRAIL_PAST = "skytrace-trail-past-lyr"
 private const val LYR_TRAIL_FWD = "skytrace-trail-fwd-lyr"
 private const val LYR_MEASURE_LINE = "skytrace-measure-line-lyr"
@@ -90,6 +97,8 @@ private const val LYR_CLUSTERS_CIRCLE = "skytrace-clusters-circle-lyr"
 private const val LYR_CLUSTERS_COUNT = "skytrace-clusters-count-lyr"
 private const val LYR_AIRCRAFT_SYMBOL = "skytrace-aircraft-symbol-lyr"
 private const val LYR_AIRCRAFT_LABEL = "skytrace-aircraft-label-lyr"
+private const val LYR_AIRCRAFT_RAW_SYMBOL = "skytrace-aircraft-raw-symbol-lyr"
+private const val LYR_AIRCRAFT_RAW_LABEL = "skytrace-aircraft-raw-label-lyr"
 private const val LYR_SELECTED = "skytrace-selected-lyr"
 
 private const val IMG_PLANE_WHITE = "plane_white"
@@ -110,9 +119,11 @@ fun MapLibreRadarMap(
     airports: List<Airport>,
     selectedAircraft: AircraftState?,
     selectedTrack: List<TrackPoint>,
+    selectedRoute: FlightRoute? = null,
     showFlightTrails: Boolean,
     showDistanceRings: Boolean,
     showFlightLabels: Boolean,
+    aircraftClusteringEnabled: Boolean = true,
     radarSpectrumEnabled: Boolean,
     terrain3dEnabled: Boolean,
     overheadWatchEnabled: Boolean,
@@ -266,8 +277,8 @@ fun MapLibreRadarMap(
                     }
                 }
 
-                // 2. Unclustered aircraft
-                val acHits = map.queryRenderedFeatures(box, LYR_AIRCRAFT_SYMBOL)
+                // 2. Aircraft (clustered individual or unclustered raw layer)
+                val acHits = map.queryRenderedFeatures(box, LYR_AIRCRAFT_SYMBOL, LYR_AIRCRAFT_RAW_SYMBOL)
                 if (acHits.isNotEmpty()) {
                     val icao = acHits.first().getStringProperty("icao24")
                     if (!icao.isNullOrEmpty()) {
@@ -279,9 +290,11 @@ fun MapLibreRadarMap(
                 // 3. Airport markers & labels
                 val airportHits = map.queryRenderedFeatures(box, LYR_AIRPORTS_CIRCLE, LYR_AIRPORTS_LABEL)
                 if (airportHits.isNotEmpty()) {
-                    val iata = airportHits.first().getStringProperty("iata")
-                    if (!iata.isNullOrEmpty()) {
-                        currentOnSelectAirport(iata)
+                    val hit = airportHits.first()
+                    val code = hit.getStringProperty("code")?.takeIf { it.isNotEmpty() }
+                        ?: hit.getStringProperty("iata")
+                    if (!code.isNullOrEmpty()) {
+                        currentOnSelectAirport(code)
                         return@addOnMapClickListener true
                     }
                 }
@@ -347,8 +360,8 @@ fun MapLibreRadarMap(
         }
     }
 
-    // Update Aircraft GeoJSON Sources on Default dispatcher
-    LaunchedEffect(loadedStyle, aircraftList, selectedAircraft, radarSpectrumEnabled) {
+    // Update Aircraft GeoJSON Sources on Default dispatcher (switching cleanly between clustered & raw sources)
+    LaunchedEffect(loadedStyle, aircraftList, selectedAircraft, radarSpectrumEnabled, aircraftClusteringEnabled) {
         if (isDisposed) return@LaunchedEffect
         val style = loadedStyle ?: return@LaunchedEffect
         val selectedId = selectedAircraft?.icao24
@@ -391,7 +404,23 @@ fun MapLibreRadarMap(
 
         if (isDisposed) return@LaunchedEffect
         runCatching {
-            style.getSourceAs<GeoJsonSource>(SRC_AIRCRAFT)?.setGeoJson(unclusteredFc)
+            val emptyFc = FeatureCollection.fromFeatures(emptyList())
+            val clusteredVis = if (aircraftClusteringEnabled) Property.VISIBLE else Property.NONE
+            val rawVis = if (!aircraftClusteringEnabled) Property.VISIBLE else Property.NONE
+
+            if (aircraftClusteringEnabled) {
+                style.getSourceAs<GeoJsonSource>(SRC_AIRCRAFT)?.setGeoJson(unclusteredFc)
+                style.getSourceAs<GeoJsonSource>(SRC_AIRCRAFT_UNCLUSTERED)?.setGeoJson(emptyFc)
+            } else {
+                style.getSourceAs<GeoJsonSource>(SRC_AIRCRAFT_UNCLUSTERED)?.setGeoJson(unclusteredFc)
+                style.getSourceAs<GeoJsonSource>(SRC_AIRCRAFT)?.setGeoJson(emptyFc)
+            }
+
+            style.getLayer(LYR_CLUSTERS_CIRCLE)?.setProperties(PropertyFactory.visibility(clusteredVis))
+            style.getLayer(LYR_CLUSTERS_COUNT)?.setProperties(PropertyFactory.visibility(clusteredVis))
+            style.getLayer(LYR_AIRCRAFT_SYMBOL)?.setProperties(PropertyFactory.visibility(clusteredVis))
+            style.getLayer(LYR_AIRCRAFT_RAW_SYMBOL)?.setProperties(PropertyFactory.visibility(rawVis))
+
             style.getSourceAs<GeoJsonSource>(SRC_SELECTED)?.setGeoJson(selectedFc)
         }
     }
@@ -402,11 +431,13 @@ fun MapLibreRadarMap(
         val style = loadedStyle ?: return@LaunchedEffect
         val fc = withContext(Dispatchers.Default) {
             val features = airports.map { ap ->
+                val isMajor = ap.isMajorHub || ap.airportTier == 1
                 Feature.fromGeometry(Point.fromLngLat(ap.longitude, ap.latitude)).apply {
+                    addStringProperty("code", ap.displayCode)
                     addStringProperty("iata", ap.iata)
-                    addNumberProperty("major", if (ap.isMajorHub) 1 else 0)
-                    addStringProperty("strokeColor", if (ap.isMajorHub) "#FAFAFA" else "#71717A")
-                    addStringProperty("labelColor", if (ap.isMajorHub) "#A1A1AA" else "#71717A")
+                    addNumberProperty("major", if (isMajor) 1 else 0)
+                    addStringProperty("strokeColor", if (isMajor) "#FAFAFA" else "#71717A")
+                    addStringProperty("labelColor", if (isMajor) "#A1A1AA" else "#71717A")
                 }
             }
             FeatureCollection.fromFeatures(features)
@@ -414,6 +445,95 @@ fun MapLibreRadarMap(
         if (isDisposed) return@LaunchedEffect
         runCatching {
             style.getSourceAs<GeoJsonSource>(SRC_AIRPORTS)?.setGeoJson(fc)
+        }
+    }
+
+    // Update Selected Flight Great-Circle Route Arc & Endpoint Markers
+    LaunchedEffect(loadedStyle, selectedRoute, selectedAircraft) {
+        if (isDisposed) return@LaunchedEffect
+        val style = loadedStyle ?: return@LaunchedEffect
+        val route = selectedRoute
+        if (route == null) {
+            runCatching {
+                val empty = FeatureCollection.fromFeatures(emptyList())
+                style.getLayer(LYR_ROUTE_ARC)?.setProperties(PropertyFactory.visibility(Property.NONE))
+                style.getLayer(LYR_ROUTE_ENDPOINTS)?.setProperties(PropertyFactory.visibility(Property.NONE))
+                style.getLayer(LYR_ROUTE_ENDPOINT_LABELS)?.setProperties(PropertyFactory.visibility(Property.NONE))
+                style.getSourceAs<GeoJsonSource>(SRC_ROUTE_ARC)?.setGeoJson(empty)
+                style.getSourceAs<GeoJsonSource>(SRC_ROUTE_ENDPOINTS)?.setGeoJson(empty)
+            }
+            return@LaunchedEffect
+        }
+
+        val (arcFc, endpointsFc, hasArc, hasEndpoints) = withContext(Dispatchers.Default) {
+            val endpointFeatures = ArrayList<Feature>(2)
+            val orig = route.origin
+            val dest = route.destination
+
+            if (orig != null && orig.hasCoordinates) {
+                endpointFeatures.add(
+                    Feature.fromGeometry(Point.fromLngLat(orig.longitude!!, orig.latitude!!)).apply {
+                        addStringProperty("code", orig.primaryCode)
+                    }
+                )
+            }
+            if (dest != null && dest.hasCoordinates) {
+                endpointFeatures.add(
+                    Feature.fromGeometry(Point.fromLngLat(dest.longitude!!, dest.latitude!!)).apply {
+                        addStringProperty("code", dest.primaryCode)
+                    }
+                )
+            }
+
+            val arcFeatures = when {
+                orig != null && orig.hasCoordinates && dest != null && dest.hasCoordinates -> {
+                    val pts = buildGreatCircleArc(
+                        LatLon(orig.latitude!!, orig.longitude!!),
+                        LatLon(dest.latitude!!, dest.longitude!!),
+                        steps = 48
+                    )
+                    listOf(Feature.fromGeometry(LineString.fromLngLats(pts)))
+                }
+                orig != null && orig.hasCoordinates && selectedAircraft != null -> {
+                    val pts = buildGreatCircleArc(
+                        LatLon(orig.latitude!!, orig.longitude!!),
+                        LatLon(selectedAircraft.latitude, selectedAircraft.longitude),
+                        steps = 32
+                    )
+                    listOf(Feature.fromGeometry(LineString.fromLngLats(pts)))
+                }
+                dest != null && dest.hasCoordinates && selectedAircraft != null -> {
+                    val pts = buildGreatCircleArc(
+                        LatLon(selectedAircraft.latitude, selectedAircraft.longitude),
+                        LatLon(dest.latitude!!, dest.longitude!!),
+                        steps = 32
+                    )
+                    listOf(Feature.fromGeometry(LineString.fromLngLats(pts)))
+                }
+                else -> emptyList()
+            }
+
+            QuadTuple(
+                FeatureCollection.fromFeatures(arcFeatures),
+                FeatureCollection.fromFeatures(endpointFeatures),
+                arcFeatures.isNotEmpty(),
+                endpointFeatures.isNotEmpty()
+            )
+        }
+
+        if (isDisposed) return@LaunchedEffect
+        runCatching {
+            style.getLayer(LYR_ROUTE_ARC)?.setProperties(
+                PropertyFactory.visibility(if (hasArc) Property.VISIBLE else Property.NONE)
+            )
+            style.getLayer(LYR_ROUTE_ENDPOINTS)?.setProperties(
+                PropertyFactory.visibility(if (hasEndpoints) Property.VISIBLE else Property.NONE)
+            )
+            style.getLayer(LYR_ROUTE_ENDPOINT_LABELS)?.setProperties(
+                PropertyFactory.visibility(if (hasEndpoints) Property.VISIBLE else Property.NONE)
+            )
+            style.getSourceAs<GeoJsonSource>(SRC_ROUTE_ARC)?.setGeoJson(arcFc)
+            style.getSourceAs<GeoJsonSource>(SRC_ROUTE_ENDPOINTS)?.setGeoJson(endpointsFc)
         }
     }
 
@@ -567,13 +687,20 @@ fun MapLibreRadarMap(
         }
     }
 
-    // Update Flight Labels Layer Visibility
-    LaunchedEffect(loadedStyle, showFlightLabels) {
+    // Update Flight Labels Layer Visibility for both clustered and unclustered layers
+    LaunchedEffect(loadedStyle, showFlightLabels, aircraftClusteringEnabled) {
         if (isDisposed) return@LaunchedEffect
         val style = loadedStyle ?: return@LaunchedEffect
         runCatching {
             style.getLayer(LYR_AIRCRAFT_LABEL)?.setProperties(
-                PropertyFactory.visibility(if (showFlightLabels) Property.VISIBLE else Property.NONE)
+                PropertyFactory.visibility(
+                    if (showFlightLabels && aircraftClusteringEnabled) Property.VISIBLE else Property.NONE
+                )
+            )
+            style.getLayer(LYR_AIRCRAFT_RAW_LABEL)?.setProperties(
+                PropertyFactory.visibility(
+                    if (showFlightLabels && !aircraftClusteringEnabled) Property.VISIBLE else Property.NONE
+                )
             )
         }
     }
@@ -635,7 +762,7 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
     )
     style.addLayer(
         SymbolLayer(LYR_AIRPORTS_LABEL, SRC_AIRPORTS).withProperties(
-            PropertyFactory.textField(Expression.get("iata")),
+            PropertyFactory.textField(Expression.get("code")),
             PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
             PropertyFactory.textSize(10f),
             PropertyFactory.textOffset(arrayOf(0.9f, 0f)),
@@ -647,6 +774,42 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
         ).apply {
             minZoom = 3.8f
         }
+    )
+
+    // 2b. Selected Flight Great-Circle Route Overlay
+    style.addSource(GeoJsonSource(SRC_ROUTE_ARC))
+    style.addLayer(
+        LineLayer(LYR_ROUTE_ARC, SRC_ROUTE_ARC).withProperties(
+            PropertyFactory.lineColor("#FAFAFA"),
+            PropertyFactory.lineWidth(1.6f),
+            PropertyFactory.lineOpacity(0.55f),
+            PropertyFactory.lineDasharray(arrayOf(5f, 4f)),
+            PropertyFactory.visibility(Property.NONE)
+        )
+    )
+    style.addSource(GeoJsonSource(SRC_ROUTE_ENDPOINTS))
+    style.addLayer(
+        CircleLayer(LYR_ROUTE_ENDPOINTS, SRC_ROUTE_ENDPOINTS).withProperties(
+            PropertyFactory.circleRadius(5.0f),
+            PropertyFactory.circleColor("#09090B"),
+            PropertyFactory.circleStrokeColor("#FAFAFA"),
+            PropertyFactory.circleStrokeWidth(1.6f),
+            PropertyFactory.visibility(Property.NONE)
+        )
+    )
+    style.addLayer(
+        SymbolLayer(LYR_ROUTE_ENDPOINT_LABELS, SRC_ROUTE_ENDPOINTS).withProperties(
+            PropertyFactory.textField(Expression.get("code")),
+            PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+            PropertyFactory.textSize(10.5f),
+            PropertyFactory.textOffset(arrayOf(0f, -1.2f)),
+            PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
+            PropertyFactory.textColor("#FAFAFA"),
+            PropertyFactory.textHaloColor("#09090B"),
+            PropertyFactory.textHaloWidth(1.6f),
+            PropertyFactory.textAllowOverlap(true),
+            PropertyFactory.visibility(Property.NONE)
+        )
     )
 
     // 3. Selected Aircraft Flight Trail (Past solid + Forward dashed)
@@ -749,6 +912,36 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
             }
     )
 
+    // 5b. Unclustered Raw Aircraft Source & Layers (shown when clustering is toggled off)
+    style.addSource(GeoJsonSource(SRC_AIRCRAFT_UNCLUSTERED))
+    style.addLayer(
+        SymbolLayer(LYR_AIRCRAFT_RAW_SYMBOL, SRC_AIRCRAFT_UNCLUSTERED).withProperties(
+            PropertyFactory.iconImage(Expression.get("icon")),
+            PropertyFactory.iconRotate(Expression.get("heading")),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconSize(0.88f),
+            PropertyFactory.visibility(Property.NONE)
+        )
+    )
+    style.addLayer(
+        SymbolLayer(LYR_AIRCRAFT_RAW_LABEL, SRC_AIRCRAFT_UNCLUSTERED).withProperties(
+            PropertyFactory.textField(Expression.get("callsign")),
+            PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+            PropertyFactory.textSize(9.5f),
+            PropertyFactory.textOffset(arrayOf(1.1f, 0f)),
+            PropertyFactory.textAnchor(Property.TEXT_ANCHOR_LEFT),
+            PropertyFactory.textColor("#A1A1AA"),
+            PropertyFactory.textHaloColor("#09090B"),
+            PropertyFactory.textHaloWidth(1.3f),
+            PropertyFactory.textOptional(true),
+            PropertyFactory.visibility(Property.NONE)
+        ).apply {
+            minZoom = 5.2f
+        }
+    )
+
     // 6. Highlighted Selected Aircraft Layer (always rendered on top)
     style.addSource(GeoJsonSource(SRC_SELECTED))
     style.addLayer(
@@ -771,6 +964,13 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
         )
     )
 }
+
+private data class QuadTuple<A, B, C, D>(
+    val first: A,
+    val second: B,
+    val third: C,
+    val fourth: D
+)
 
 internal object SkyTraceSpriteCache {
     private val cache = ConcurrentHashMap<String, Bitmap>()
