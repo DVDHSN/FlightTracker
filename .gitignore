@@ -16,4 +16,7 @@
 local.properties
 .env
 debug.keystore
+# Signing keystores and private keys must never be committed
+*.jks
+*.keystore
 .android-preview/
