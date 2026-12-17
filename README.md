@@ -4,6 +4,67 @@ A native Android live flight radar and aviation telemetry app built with **Kotli
 
 ---
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="public/assets/aistudio/Screenshot_20261217_145327_SkyTrace_9a889ed9.png" width="210" alt="Live Radar Map" /><br />
+      <sub><b>Live Radar Map</b></sub>
+    </td>
+    <td align="center">
+      <img src="public/assets/aistudio/Screenshot_20261217_145343_SkyTrace_5bbe72eb.png" width="210" alt="Selected Flight & Live Trail" /><br />
+      <sub><b>Selected Flight & Trail</b></sub>
+    </td>
+    <td align="center">
+      <img src="public/assets/aistudio/Screenshot_20261217_145347_SkyTrace_a62489da.png" width="210" alt="Aircraft Details Sheet" /><br />
+      <sub><b>Aircraft Details</b></sub>
+    </td>
+    <td align="center">
+      <img src="public/assets/aistudio/Screenshot_20261217_145613_SkyTrace_8e2b29ee.png" width="210" alt="Map Layers & Watch Alerts" /><br />
+      <sub><b>Map Layers & Alerts</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="public/assets/aistudio/Screenshot_20261217_145400_SkyTrace_a21efda1.png" width="210" alt="Instant Search & Overhead Now" /><br />
+      <sub><b>Search & Overhead Now</b></sub>
+    </td>
+    <td align="center">
+      <img src="public/assets/aistudio/Screenshot_20261217_145413_SkyTrace_f80c4a16.png" width="210" alt="Nearest Hub & Nearby Traffic" /><br />
+      <sub><b>Nearest Hub & Traffic</b></sub>
+    </td>
+    <td align="center">
+      <img src="public/assets/aistudio/Screenshot_20261217_145415_SkyTrace_a858a0d1.png" width="210" alt="Airport METAR & Arrivals" /><br />
+      <sub><b>Live METAR & Arrivals</b></sub>
+    </td>
+    <td align="center">
+      <img src="public/assets/aistudio/Screenshot_20261217_145422_SkyTrace_141ef20b.png" width="210" alt="Global Airports Grid" /><br />
+      <sub><b>Global Airports</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="public/assets/aistudio/Screenshot_20261217_145433_SkyTrace_3585eacf.png" width="210" alt="Saved Airports & Regions" /><br />
+      <sub><b>Saved Airports & Regions</b></sub>
+    </td>
+    <td align="center">
+      <img src="public/assets/aistudio/Screenshot_20261217_145441_SkyTrace_df705737.png" width="210" alt="Overhead Watch Alerts" /><br />
+      <sub><b>Overhead Watch</b></sub>
+    </td>
+    <td align="center">
+      <img src="public/assets/aistudio/Screenshot_20261217_145449_SkyTrace_96921813.png" width="210" alt="Settings - Units & Map Preview" /><br />
+      <sub><b>Units & Map Preview</b></sub>
+    </td>
+    <td align="center">
+      <img src="public/assets/aistudio/Screenshot_20261217_145501_SkyTrace_58afa5fd.png" width="210" alt="Settings - Airspace Alerts & Polling" /><br />
+      <sub><b>Alerts & Polling</b></sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## Features
 
 - **Live Worldwide Radar (`LiveMapScreen`)**
