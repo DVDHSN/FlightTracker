@@ -1,23 +1,59 @@
 <div align="center">
 
-# SkyTrace
+# FlightTracker
 
 **A native Android live flight radar, aircraft tracker, and airport companion.**
 
+[![Download APK](https://img.shields.io/badge/Download-FlightTracker%20APK-FF5A1F?style=for-the-badge&logo=android&logoColor=white)](https://github.com/DVDHSN/FlightTracker/releases/latest)
+[![Release](https://img.shields.io/github/v/release/DVDHSN/FlightTracker?style=flat-square&color=FF5A1F)](https://github.com/DVDHSN/FlightTracker/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Android%207.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![UI](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square)](https://developer.android.com/compose)
 [![Maps](https://img.shields.io/badge/maps-MapLibre-295DAD?style=flat-square)](https://maplibre.org/)
 [![Data](https://img.shields.io/badge/data-OpenSky%20ADS--B-FF4D2E?style=flat-square)](https://opensky-network.org/)
 
-[Highlights](#highlights) · [Screenshots](#screenshots) · [Getting started](#getting-started) · [Usage](#usage) · [Architecture](#architecture) · [Data & limits](#data-sources--limits)
+[Download](#download) · [Highlights](#highlights) · [Screenshots](#screenshots) · [Getting started](#getting-started) · [Usage](#usage) · [Architecture](#architecture) · [Data & limits](#data-sources--limits)
 
 </div>
 
-> [!NOTE]
-> The app is labelled **FlightTracker** on the Android launcher (`com.aistudio.skytrace.vnkrqx`), while the project, design system, and radar UI use the **SkyTrace** name.
+FlightTracker puts live ADS-B traffic on a dark, fast vector map and surrounds it with the details plane spotters actually want: aircraft telemetry, airframe metadata and photos, replayable tracks, airport weather and traffic boards, saved watchlists, and overhead or emergency-squawk alerts. It requires **no account and no API keys**. Saved items and preferences stay on the device.
 
-SkyTrace puts live ADS-B traffic on a dark, fast vector map and surrounds it with the details plane spotters actually want: aircraft telemetry, airframe metadata and photos, replayable tracks, airport weather and traffic boards, saved watchlists, and overhead or emergency-squawk alerts. It requires **no account and no API keys**. Saved items and preferences stay on the device.
+---
+
+## Download
+
+<p align="center">
+  <a href="https://github.com/DVDHSN/FlightTracker/releases/latest">
+    <img src="https://img.shields.io/badge/Download%20APK-FlightTracker%20v1.0-FF5A1F?style=for-the-badge&logo=android&logoColor=white" alt="Download FlightTracker APK" height="44" />
+  </a>
+</p>
+
+Prefer a ready-to-install build? Download the latest APK from **[GitHub Releases](https://github.com/DVDHSN/FlightTracker/releases/latest)**.
+
+| Release | APK | Size | Requires |
+| --- | --- | --- | --- |
+| [FlightTracker v1.0](https://github.com/DVDHSN/FlightTracker/releases/tag/v1.0) | [`FlightTracker.apk`](https://github.com/DVDHSN/FlightTracker/releases/download/v1.0/FlightTracker.apk) | ~64 MB | Android 7.0+ (API 24) |
+
+<details>
+<summary><b>APK details &amp; verification</b></summary>
+
+<br />
+
+- **Package:** `com.aistudio.skytrace.vnkrqx` (kept for update compatibility)
+- **Version:** `1.0` (version code `1`)
+- **SHA-256:** `DB749A2ECF6C969FE7664F46039C7819E2CA70B43BD71D374CB337EB83F3B768`
+- **Signing:** Android debug certificate — intended for direct sideloading and testing.
+- **Permissions:** internet, network state, optional location, notifications, and widget support.
+
+To install over USB instead of sideloading on the device:
+
+```bash
+adb install -r FlightTracker.apk
+```
+
+</details>
+
+The source in this repository is ready to build in Android Studio or from the command line — see [Getting started](#getting-started).
 
 ---
 
@@ -62,92 +98,136 @@ SkyTrace puts live ADS-B traffic on a dark, fast vector map and surrounds it wit
 ## Screenshots
 
 <p align="center">
-  <em>Captured on Android at 980 × 2000. Live values, traffic, and weather vary by location and time.</em>
+  <sub>Captured on Android at 980 × 2000. <b>Tap any screen to open it full-size.</b> Live traffic, telemetry, and weather vary by location and time.</sub>
 </p>
 
-<table>
+### Live radar
+
+<table align="center">
   <tr>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/01-radar-overview.jpg" width="220" alt="SkyTrace live radar map with aircraft and alerts" /><br />
-      <sub><b>Live Radar Map</b></sub>
+    <td align="center" width="33%" valign="top">
+      <a href="public/assets/screenshots/01-radar-overview.jpg"><img src="public/assets/screenshots/01-radar-overview.jpg" width="240" alt="FlightTracker live radar map with aircraft markers, search bar, and alerts badge" /></a><br />
+      <b>Live Radar Map</b><br />
+      <sub>Full-screen dark OpenFreeMap radar with live aircraft markers, filter strip, search, and an alerts badge.</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/02-radar-layers.jpg" width="220" alt="SkyTrace radar map with layers panel open" /><br />
-      <sub><b>Map Layers Panel</b></sub>
+    <td align="center" width="33%" valign="top">
+      <a href="public/assets/screenshots/02-radar-layers.jpg"><img src="public/assets/screenshots/02-radar-layers.jpg" width="240" alt="FlightTracker radar map with the layers sheet open at the bottom" /></a><br />
+      <b>Radar Layers</b><br />
+      <sub>The bottom LAYERS sheet for trails, rings, labels, radar spectrum, 3D buildings, and Track-Up.</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/03-map-layers-alerts.jpg" width="220" alt="SkyTrace map layers and alerts with 59 live flights" /><br />
-      <sub><b>Layers &amp; Live Alerts</b></sub>
+    <td align="center" width="33%" valign="top">
+      <a href="public/assets/screenshots/03-map-layers-alerts.jpg"><img src="public/assets/screenshots/03-map-layers-alerts.jpg" width="240" alt="FlightTracker map with layers panel open, 59 live flights, and 2 alerts" /></a><br />
+      <b>Layers &amp; Live Alerts</b><br />
+      <sub>Map layers panel open with 59 live aircraft tracked and 2 active alerts surfaced.</sub>
+    </td>
+  </tr>
+</table>
+
+### Aircraft & flight details
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%" valign="top">
+      <a href="public/assets/screenshots/04-flight-inspect.jpg"><img src="public/assets/screenshots/04-flight-inspect.jpg" width="270" alt="Selected CCA717 aircraft on the radar map with an Inspect card" /></a><br />
+      <b>Selected Flight &amp; Quick Telemetry</b><br />
+      <sub>Tap an aircraft to see its callsign, registration, type, quick telemetry, and Inspect / Follow actions right on the map.</sub>
+    </td>
+    <td align="center" width="50%" valign="top">
+      <a href="public/assets/screenshots/05-flight-live-sheet.jpg"><img src="public/assets/screenshots/05-flight-live-sheet.jpg" width="270" alt="Live aircraft sheet for CCA717 showing altitude, speed, heading, and vertical rate" /></a><br />
+      <b>Live Aircraft Sheet</b><br />
+      <sub>The CCA717 live sheet with altitude, speed, heading, vertical rate, squawk, and airframe identity.</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/04-flight-inspect.jpg" width="220" alt="Selected aircraft CCA717 with Inspect card on the radar map" /><br />
-      <sub><b>Selected Flight &amp; Quick Telemetry</b></sub>
+    <td align="center" width="50%" valign="top">
+      <a href="public/assets/screenshots/06-flight-details-replay.jpg"><img src="public/assets/screenshots/06-flight-details-replay.jpg" width="270" alt="Flight details screen for CCA717 with trail replay scrubber and altitude profile" /></a><br />
+      <b>Flight Details &amp; Track Replay</b><br />
+      <sub>An OpenFreeMap trail replay with a playback scrubber, telemetry summary, and climb/descent altitude profile.</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/05-flight-live-sheet.jpg" width="220" alt="Live aircraft sheet for CCA717 showing altitude, speed, heading and vertical speed" /><br />
-      <sub><b>Live Aircraft Sheet</b></sub>
+    <td align="center" width="50%" valign="top">
+      <a href="public/assets/screenshots/07-cached-aircraft-photo.jpg"><img src="public/assets/screenshots/07-cached-aircraft-photo.jpg" width="270" alt="Cached aircraft sheet for MAS146 with a Planespotters photo and attribution" /></a><br />
+      <b>Cached Aircraft &amp; Photo Credit</b><br />
+      <sub>Offline-capable cached state for MAS146 with airframe metadata, a Planespotters photo, and photographer credit.</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/06-flight-details-replay.jpg" width="220" alt="Flight details screen for CCA717 with trail replay and altitude profile" /><br />
-      <sub><b>Track Replay &amp; Altitude Profile</b></sub>
+  </tr>
+</table>
+
+### Airports & weather
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%" valign="top">
+      <a href="public/assets/screenshots/08-airport-weather-sheet.jpg"><img src="public/assets/screenshots/08-airport-weather-sheet.jpg" width="270" alt="Singapore Changi airport sheet with VFR weather, wind, visibility, runway preview, and nearby traffic" /></a><br />
+      <b>Airport Weather, Runway &amp; Nearby</b><br />
+      <sub>SIN/WSSS with a VFR METAR strip, wind, visibility, temperature, QNH, interactive runway preview, and nearby traffic.</sub>
+    </td>
+    <td align="center" width="50%" valign="top">
+      <a href="public/assets/screenshots/09-airport-nearby.jpg"><img src="public/assets/screenshots/09-airport-nearby.jpg" width="270" alt="Kuala Lumpur airport Nearby traffic board" /></a><br />
+      <b>Nearby Traffic Board</b><br />
+      <sub>The KUL Nearby tab listing aircraft around Kuala Lumpur with speed and ground/airborne state.</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/07-cached-aircraft-photo.jpg" width="220" alt="Cached aircraft sheet for MAS146 with a Planespotters photo" /><br />
-      <sub><b>Cached Aircraft &amp; Photo Credit</b></sub>
+    <td align="center" width="50%" valign="top">
+      <a href="public/assets/screenshots/10-airport-arrivals.jpg"><img src="public/assets/screenshots/10-airport-arrivals.jpg" width="270" alt="Kuala Lumpur airport arrivals board" /></a><br />
+      <b>Arrivals Board</b><br />
+      <sub>Live arrivals for Kuala Lumpur (KUL) from the airport traffic board, backed by OpenSky.</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/08-airport-weather-sheet.jpg" width="220" alt="Singapore Changi airport sheet with VFR weather and nearby traffic" /><br />
-      <sub><b>Airport Weather &amp; Traffic Sheet</b></sub>
+    <td align="center" width="50%" valign="top">
+      <a href="public/assets/screenshots/11-airport-departures.jpg"><img src="public/assets/screenshots/11-airport-departures.jpg" width="270" alt="Kuala Lumpur airport departures board" /></a><br />
+      <b>Departures Board</b><br />
+      <sub>Live departures for Kuala Lumpur (KUL) with the same board switching and empty-state handling.</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/09-airport-nearby.jpg" width="220" alt="Kuala Lumpur airport nearby traffic board" /><br />
-      <sub><b>Airport Nearby Board</b></sub>
+  </tr>
+</table>
+
+### Search & overhead
+
+<table align="center">
+  <tr>
+    <td align="center" width="33%" valign="top">
+      <a href="public/assets/screenshots/12-search-overhead-now.jpg"><img src="public/assets/screenshots/12-search-overhead-now.jpg" width="240" alt="FlightTracker search all tab with the Overhead Now card and live flight results" /></a><br />
+      <b>Search &amp; Overhead Now</b><br />
+      <sub>Unified search with the OVERHEAD NOW card highlighting the closest airborne aircraft and matching results below.</sub>
+    </td>
+    <td align="center" width="33%" valign="top">
+      <a href="public/assets/screenshots/13-search-airports.jpg"><img src="public/assets/screenshots/13-search-airports.jpg" width="240" alt="FlightTracker airport search results for KUL, SIN, CGK, BKK, and more" /></a><br />
+      <b>Airport Search</b><br />
+      <sub>Instant airport matches by IATA, ICAO, city, or country — KUL, SIN, CGK, BKK, and beyond.</sub>
+    </td>
+    <td align="center" width="33%" valign="top">
+      <a href="public/assets/screenshots/14-search-alerts-empty.jpg"><img src="public/assets/screenshots/14-search-alerts-empty.jpg" width="240" alt="FlightTracker alerts search tab showing an empty state" /></a><br />
+      <b>Alerts Filter &amp; Empty State</b><br />
+      <sub>The dedicated Alerts tab with a clear empty state when no alerts match the current search.</sub>
+    </td>
+  </tr>
+</table>
+
+### Saved & settings
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%" valign="top">
+      <a href="public/assets/screenshots/15-saved-overview.jpg"><img src="public/assets/screenshots/15-saved-overview.jpg" width="270" alt="FlightTracker Saved All tab with Overhead Watch alerts, tracked flights, and saved airports" /></a><br />
+      <b>Saved Overview, Watch &amp; Airports</b><br />
+      <sub>Overhead Watch with radius controls, live overhead alerts, tracked flights, and saved airports with live traffic counts.</sub>
+    </td>
+    <td align="center" width="50%" valign="top">
+      <a href="public/assets/screenshots/16-saved-regions.jpg"><img src="public/assets/screenshots/16-saved-regions.jpg" width="270" alt="FlightTracker Saved Regions tab with radar preview thumbnails" /></a><br />
+      <b>Saved Regions</b><br />
+      <sub>Pinned map regions with radar-preview thumbnails, nearby traffic counts, and a one-tap jump back to live radar.</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/10-airport-arrivals.jpg" width="220" alt="Kuala Lumpur airport arrivals board" /><br />
-      <sub><b>Airport Arrivals</b></sub>
+    <td align="center" width="50%" valign="top">
+      <a href="public/assets/screenshots/17-settings-units-display.jpg"><img src="public/assets/screenshots/17-settings-units-display.jpg" width="270" alt="FlightTracker settings for units and map display" /></a><br />
+      <b>Settings: Units &amp; Map Display</b><br />
+      <sub>Switch altitude, speed, and distance units and toggle map-display layers.</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/11-airport-departures.jpg" width="220" alt="Kuala Lumpur airport departures board" /><br />
-      <sub><b>Airport Departures</b></sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/12-search-overhead-now.jpg" width="220" alt="Search screen with Overhead Now card and flight results" /><br />
-      <sub><b>Search &amp; Overhead Now</b></sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/13-search-airports.jpg" width="220" alt="Airport search results in SkyTrace" /><br />
-      <sub><b>Airport Search</b></sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/14-search-alerts-empty.jpg" width="220" alt="Alerts filter showing an empty state in SkyTrace search" /><br />
-      <sub><b>Alerts Filter &amp; Empty State</b></sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/15-saved-overview.jpg" width="220" alt="Saved screen with Overhead Watch alerts, tracked flights, and saved airports" /><br />
-      <sub><b>Saved Overview, Watchlist &amp; Alerts</b></sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/16-saved-regions.jpg" width="220" alt="Saved regions list with radar preview thumbnails" /><br />
-      <sub><b>Saved Regions</b></sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/17-settings-units-display.jpg" width="220" alt="SkyTrace settings for units and map display" /><br />
-      <sub><b>Settings: Units &amp; Map Display</b></sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="public/assets/screenshots/18-settings-alerts-polling.jpg" width="220" alt="SkyTrace settings for alerts and polling refresh rate" /><br />
-      <sub><b>Settings: Alerts &amp; Polling</b></sub>
+    <td align="center" width="50%" valign="top">
+      <a href="public/assets/screenshots/18-settings-alerts-polling.jpg"><img src="public/assets/screenshots/18-settings-alerts-polling.jpg" width="270" alt="FlightTracker settings for alerts and polling refresh cadence" /></a><br />
+      <b>Settings: Alerts &amp; Polling</b><br />
+      <sub>Overhead Watch radius, emergency-squawk alerts, notification permission, and 10s / 15s / 30s refresh cadence.</sub>
     </td>
   </tr>
 </table>
@@ -165,16 +245,22 @@ SkyTrace puts live ADS-B traffic on a dark, fast vector map and surrounds it wit
 
 > No API key, account, `.env` file, or `google-services.json` is required. The app calls public endpoints directly.
 
+### Install the released APK
+
+1. Open the **[Releases](https://github.com/DVDHSN/FlightTracker/releases/latest)** page on your Android device (or download `FlightTracker.apk` on a computer).
+2. Allow installation from unknown apps when prompted, then open the APK to install it.
+3. Launch **FlightTracker** and grant notifications/location only if you want overhead alerts and local recentering.
+
 ### Clone
 
 ```bash
-git clone https://github.com/DVDHSN/Skytrace.git
-cd Skytrace
+git clone https://github.com/DVDHSN/FlightTracker.git
+cd FlightTracker
 ```
 
 ### Run from Android Studio
 
-1. Open the `Skytrace` folder in Android Studio.
+1. Open the `FlightTracker` folder in Android Studio.
 2. Let Gradle sync finish.
 3. Select an API 24+ emulator or connected device and press **Run**.
 
@@ -236,29 +322,29 @@ Never commit `debug.keystore`, `my-upload-key.jks`, or real passwords. They are 
 | **Search** | Search flights and airports, switch between `All`, `Flights`, `Airports`, and `Alerts`, and see the closest airborne traffic to your reference point in the **Overhead Now** card. |
 | **Airports** | Find a hub by IATA, ICAO, city, or country, open its sheet for METAR weather and runway/traffic preview, and browse Nearby, Arrivals, and Departures. |
 | **Saved** | Review Overhead Watch alerts, tracked flights, saved airports, and saved regions. Pin the current map view as a region and jump back to it later. |
-| **Settings** | Switch units, control map layers, enable/disable emergency-squawk alerts, choose the refresh rate, and open **SkyTrace · Data & Privacy**. |
+| **Settings** | Switch units, control map layers, enable/disable emergency-squawk alerts, choose the refresh rate, and open **FlightTracker · Data & Privacy**. |
 
 ### Tips
 
 - **Follow a flight:** Select an aircraft, tap **Follow**, and leave the app to enter Picture-in-Picture while the radar keeps tracking it.
 - **Measure a route:** Open the map layers panel and choose **Measure**, then tap two or more points on the map to see distance, bearing, and (when following an aircraft) an ETE estimate.
-- **Use my location:** Tap the locate button on the map and grant location access. Without permission, SkyTrace uses the camera center as its reference point for nearest-hub sorting, `Overhead Now`, and `Overhead Watch`.
+- **Use my location:** Tap the locate button on the map and grant location access. Without permission, FlightTracker uses the camera center as its reference point for nearest-hub sorting, `Overhead Now`, and `Overhead Watch`.
 - **Save flights and airports:** Use the bookmark controls in the aircraft/airport sheets. Saved flights appear in **Saved** and are listed under alerts while airborne; notifications are delivered when Overhead Watch is enabled, or immediately for emergency squawk alerts.
 
 ---
 
 ## Architecture
 
-SkyTrace follows **MVVM + Repository** with unidirectional state flow:
+FlightTracker follows **MVVM + Repository** with unidirectional state flow:
 
 ```text
 Jetpack Compose screens (Material 3, Navigation)
         │  events / callbacks
         ▼
-SkyTraceViewModel  ──►  StateFlow UI state
+ViewModel  ──►  StateFlow UI state
         │
         ▼
-SkyTraceRepository  ──►  Retrofit / OkHttp  ──►  OpenSky · HexDB · Planespotters · AviationWeather
+Repository  ──►  Retrofit / OkHttp  ──►  OpenSky · HexDB · Planespotters · AviationWeather
         │
         ▼
 Room (cached aircraft, metadata, METAR, saved items) + DataStore (preferences)
@@ -276,7 +362,7 @@ app/src/main/java/com/example/
 ├── data/
 │   ├── local/                       # Room database/DAOs/entities, airport seed data, DataStore preferences
 │   ├── remote/                      # OpenSky + enrichment APIs, parsers
-│   └── repository/                  # SkyTraceRepository, AircraftInterpolator
+│   └── repository/                  # Feed repository, AircraftInterpolator
 ├── domain/model/                    # Domain models, UnitFormatters, AircraftClassifier, FlightAnalyzer
 ├── ui/
 │   ├── SkyTraceApp.kt               # Navigation host and top-level state wiring
@@ -290,7 +376,7 @@ app/src/main/java/com/example/
 
 ### Key implementation notes
 
-- **State:** a single `SkyTraceViewModel` exposes `StateFlow` streams; Compose screens collect them lifecycle-aware.
+- **State:** a single ViewModel exposes `StateFlow` streams; Compose screens collect them lifecycle-aware.
 - **Polling:** the refresh loop uses the saved `10s` / `15s` / `30s` cadence (10 seconds by default, minimum 10 seconds). Bounded viewport queries are used when zoomed in; larger views request the global feed and prioritize the nearest 1,200 aircraft.
 - **Interpolation:** `AircraftInterpolator` advances positions every second between network polls and pauses during active map gestures or when the map tab is not visible.
 - **Resilience:** HTTP `429` responses honor OpenSky's `Retry-After` header, and the repository falls back to cached positions when the network is unavailable. Each refresh caches up to 300 aircraft, and cached entries older than 30 minutes are pruned.
@@ -310,7 +396,7 @@ app/src/main/java/com/example/
 
 ### Good to know
 
-- **Not for operational use.** ADS-B and third-party weather data can be delayed, incomplete, or inaccurate. SkyTrace is an educational and plane-spotting app, not a flight-planning, navigation, or air-traffic-control tool.
+- **Not for operational use.** ADS-B and third-party weather data can be delayed, incomplete, or inaccurate. FlightTracker is an educational and plane-spotting app, not a flight-planning, navigation, or air-traffic-control tool.
 - **Public API limits apply.** OpenSky's anonymous API is rate-limited. During a `429` cooldown the app shows cached aircraft marked `CACHED`; values can therefore be up to 30 minutes old until the feed recovers.
 - **Some fields are naturally sparse.** Airport arrivals/departures and recent route legs depend on OpenSky coverage and may show "Route unavailable" or an empty-state message. Missing photos or metadata fall back to the ICAO24 hex or country.
 - **Overhead alerts need permission.** On Android 13+, enabling **Overhead Watch** prompts for notification permission. Location is optional and is used only on-device as the reference point for recentering, nearest-hub sorting, `Overhead Now`, and `Overhead Watch`.

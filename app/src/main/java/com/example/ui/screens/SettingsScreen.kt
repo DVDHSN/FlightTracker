@@ -298,7 +298,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "SKYTRACE // ADS-B",
+                        text = "FLIGHTTRACKER // ADS-B",
                         style = SkyTraceMonoStyles.MonoSmall,
                         color = OnSurfaceVariantZinc,
                         maxLines = 1,
@@ -320,7 +320,7 @@ fun SettingsScreen(
             containerColor = SurfaceContainer,
             titleContentColor = PrimaryWhite,
             textContentColor = OnSurfaceVariantZinc,
-            title = { Text("SkyTrace · Data & Privacy", style = MaterialTheme.typography.titleLarge) },
+            title = { Text("FlightTracker · Data & Privacy", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
                     "Live aircraft state vectors and airport flight boards are retrieved from the OpenSky Network public ADS-B API. Airframe registrations, photos, and live METAR observations are fetched from HexDB, Planespotters.net, and AviationWeather.gov. Saved flights, airports, regions, and preferences remain local in Room and DataStore.",

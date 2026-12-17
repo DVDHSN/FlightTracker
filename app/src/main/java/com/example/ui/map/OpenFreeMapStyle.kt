@@ -17,7 +17,7 @@ object OpenFreeMapStyle {
     val STYLE_JSON: String = """
 {
   "version": 8,
-  "name": "SkyTrace OpenFreeMap Dark Radar",
+  "name": "FlightTracker OpenFreeMap Dark Radar",
   "sources": {
     "openmaptiles": {
       "type": "vector",

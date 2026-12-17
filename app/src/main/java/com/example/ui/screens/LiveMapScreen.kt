@@ -281,7 +281,7 @@ fun LiveMapScreen(
                         )
                     } else {
                         Text(
-                            text = "SKYTRACE RADAR · ${aircraftList.size} TRACKED",
+                            text = "FLIGHTTRACKER RADAR · ${aircraftList.size} TRACKED",
                             style = SkyTraceMonoStyles.MonoSmall,
                             color = PrimaryWhite,
                             maxLines = 1
