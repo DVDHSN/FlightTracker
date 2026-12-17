@@ -4,3 +4,9 @@ Initial open-source release (v1.0):
 - Worldwide airport directory, METAR weather, and Nearby/Arrivals/Departures boards
 - Unified search, Overhead Now, saved flights/airports/regions, and Overhead Watch / emergency squawk alerts
 - Jetpack Glance home-screen widgets for live traffic and airport weather
+
+New features in V1.0.1:
+- Updated to AGP 9.1.1 and Kotlin 2.4.21
+- Updated compileSdk to API 36 (Android 13)
+- Improved widget performance and reliability
+- Bug fixes and stability improvements

@@ -1,5 +1,11 @@
 FlightTracker is an open-source Android app for monitoring live ADS-B aircraft traffic and airport conditions with no account, ads, analytics, or backend tracking.
 
+Version 1.0.1:
+- Updated to AGP 9.1.1 and Kotlin 2.4.21
+- Updated compileSdk to API 36 (Android 13)
+- Improved widget performance and reliability
+- Bug fixes and stability improvements
+
 Features:
 
 Live Radar & Traffic Tracking

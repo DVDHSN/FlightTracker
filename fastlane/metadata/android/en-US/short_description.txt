@@ -1,1 +1,1 @@
-Live ADS-B flight radar, aircraft telemetry, and airport weather.
+FlightTracker V1.0.1 - Live ADS-B flight radar, aircraft telemetry, and airport weather.
