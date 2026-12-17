@@ -32,18 +32,22 @@ Prefer a ready-to-install build? Download the latest APK from **[GitHub Releases
 
 | Release | APK | Size | Requires |
 | --- | --- | --- | --- |
-| [FlightTracker v1.0](https://github.com/DVDHSN/FlightTracker/releases/tag/v1.0) | [`FlightTracker.apk`](https://github.com/DVDHSN/FlightTracker/releases/download/v1.0/FlightTracker.apk) | ~64 MB | Android 7.0+ (API 24) |
+| [FlightTracker v1.0](https://github.com/DVDHSN/FlightTracker/releases/tag/v1.0) | [`FlightTracker.apk`](https://github.com/DVDHSN/FlightTracker/releases/download/v1.0/FlightTracker.apk) | ~57 MB | Android 7.0+ (API 24) |
 
 <details>
 <summary><b>APK details &amp; verification</b></summary>
 
 <br />
 
-- **Package:** `com.aistudio.skytrace.vnkrqx` (kept for update compatibility)
+- **Package:** `com.aistudio.skytrace.vnkrqx`
 - **Version:** `1.0` (version code `1`)
-- **SHA-256:** `DB749A2ECF6C969FE7664F46039C7819E2CA70B43BD71D374CB337EB83F3B768`
-- **Signing:** Android debug certificate — intended for direct sideloading and testing.
+- **Size:** 59,307,301 bytes (~56.6 MiB)
+- **SHA-256:** `A16D26B7743F0B5691123DFCAD7FBA4563AFF4AB507AFB078D4EE87212D2117A`
+- **Signing:** FlightTracker release certificate (`CN=FlightTracker, OU=Android, O=FlightTracker, L=Kochi, ST=Kerala, C=IN`), RSA 2048-bit — APK Signature Scheme v2 verified.
+- **Certificate SHA-256:** `55:30:41:EE:8F:37:23:4E:8F:83:35:76:FA:4A:CB:39:A5:A7:9B:0B:54:1A:6F:95:2B:82:2D:C2:F5:DD:AA:5A`
 - **Permissions:** internet, network state, optional location, notifications, and widget support.
+
+> If you previously installed the older debug-signed FlightTracker build, uninstall it first — this APK uses the release signing certificate and cannot update over the debug-signed install.
 
 To install over USB instead of sideloading on the device:
 
@@ -247,7 +251,7 @@ The source in this repository is ready to build in Android Studio or from the co
 
 ### Install the released APK
 
-1. Open the **[Releases](https://github.com/DVDHSN/FlightTracker/releases/latest)** page on your Android device (or download `FlightTracker.apk` on a computer).
+1. Open the **[Releases](https://github.com/DVDHSN/FlightTracker/releases/latest)** page on your Android device (or download `FlightTracker.apk` on a computer). If you have an earlier debug-signed FlightTracker build installed, uninstall it first.
 2. Allow installation from unknown apps when prompted, then open the APK to install it.
 3. Launch **FlightTracker** and grant notifications/location only if you want overhead alerts and local recentering.
 
@@ -289,16 +293,34 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 <br />
 
-The release variant expects a keystore with the alias `upload`. By default Gradle looks for `my-upload-key.jks` in the project root and reads passwords from environment variables:
+Release signing reads all credentials from environment variables — nothing is stored in Gradle files:
+
+| Variable | Purpose |
+| --- | --- |
+| `KEYSTORE_PATH` | Path to the release keystore (falls back to `my-upload-key.jks` in the project root) |
+| `STORE_PASSWORD` | Keystore password |
+| `KEY_ALIAS` | Key alias inside the keystore (`flighttracker` for the official release key; falls back to `upload`) |
+| `KEY_PASSWORD` | Key password |
 
 ```bash
-KEYSTORE_PATH=/path/to/upload-key.jks \
+# macOS / Linux
+KEYSTORE_PATH=/path/to/flighttracker-release.jks \
 STORE_PASSWORD=your-store-password \
+KEY_ALIAS=flighttracker \
 KEY_PASSWORD=your-key-password \
 ./gradlew :app:assembleRelease
 ```
 
-Never commit `debug.keystore`, `my-upload-key.jks`, or real passwords. They are ignored by `.gitignore`.
+```powershell
+# Windows PowerShell
+$env:KEYSTORE_PATH = "C:\path\to\flighttracker-release.jks"
+$env:STORE_PASSWORD = "your-store-password"
+$env:KEY_ALIAS = "flighttracker"
+$env:KEY_PASSWORD = "your-key-password"
+.\gradlew.bat :app:assembleRelease
+```
+
+Never commit keystores, private keys, or real passwords. `*.jks`, `*.keystore`, and `debug.keystore` are ignored by `.gitignore`. Back up the release keystore and its passwords securely — losing them prevents publishing updates to the same app installation.
 
 </details>
 
