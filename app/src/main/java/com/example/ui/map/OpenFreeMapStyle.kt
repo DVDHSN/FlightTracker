@@ -5,13 +5,13 @@ package com.example.ui.map
  * free OpenMapTiles vector source (`https://tiles.openfreemap.org/planet`) and
  * Noto Sans font glyphs (`https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf`).
  *
- * Palette aligns directly with SkyTrace Stitch tokens:
- * - Water / Ocean: #09090B
- * - Landmass: #121215
- * - Urban / Landuse: #151519
- * - Borders / Runways: #27272A
- * - Subtle Roads: #1B1B20
- * - Muted Place Labels: #71717A / #A1A1AA
+ * Palette (swapped land & sea for high-contrast obsidian landmasses):
+ * - Landmass (Background): #07090D
+ * - Water / Sea: #1D1F26
+ * - Urban / Landuse: #0D0F15
+ * - Borders / Runways: #353A4A / #454959
+ * - Subtle Roads: #141720 / #1C202B
+ * - Muted Place Labels: #686B78 / #8B8E9B
  */
 object OpenFreeMapStyle {
     val STYLE_JSON: String = """
@@ -30,7 +30,7 @@ object OpenFreeMapStyle {
       "id": "background",
       "type": "background",
       "paint": {
-        "background-color": "#121215"
+        "background-color": "#07090D"
       }
     },
     {
@@ -40,7 +40,7 @@ object OpenFreeMapStyle {
       "source-layer": "landcover",
       "filter": ["==", "class", "ice"],
       "paint": {
-        "fill-color": "#16161A"
+        "fill-color": "#10131B"
       }
     },
     {
@@ -51,8 +51,8 @@ object OpenFreeMapStyle {
       "minzoom": 6,
       "filter": ["in", "class", "residential", "commercial", "industrial", "suburb"],
       "paint": {
-        "fill-color": "#16161A",
-        "fill-opacity": 0.65
+        "fill-color": "#0D0F15",
+        "fill-opacity": 0.85
       }
     },
     {
@@ -61,7 +61,7 @@ object OpenFreeMapStyle {
       "source": "openmaptiles",
       "source-layer": "water",
       "paint": {
-        "fill-color": "#09090B"
+        "fill-color": "#1D1F26"
       }
     },
     {
@@ -71,8 +71,8 @@ object OpenFreeMapStyle {
       "source-layer": "waterway",
       "minzoom": 8,
       "paint": {
-        "line-color": "#09090B",
-        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 14, 2.0]
+        "line-color": "#1D1F26",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 14, 2.0]
       }
     },
     {
@@ -83,7 +83,7 @@ object OpenFreeMapStyle {
       "minzoom": 10,
       "filter": ["==", ["geometry-type"], "Polygon"],
       "paint": {
-        "fill-color": "#1E1E24"
+        "fill-color": "#13161F"
       }
     },
     {
@@ -94,7 +94,7 @@ object OpenFreeMapStyle {
       "minzoom": 9,
       "filter": ["==", "class", "runway"],
       "paint": {
-        "line-color": "#3F3F46",
+        "line-color": "#454959",
         "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.5, 13, 6.0]
       }
     },
@@ -106,7 +106,7 @@ object OpenFreeMapStyle {
       "minzoom": 11,
       "filter": ["==", "class", "taxiway"],
       "paint": {
-        "line-color": "#27272A",
+        "line-color": "#242834",
         "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.8, 15, 2.5]
       }
     },
@@ -118,7 +118,7 @@ object OpenFreeMapStyle {
       "minzoom": 11,
       "filter": ["in", "class", "minor", "service", "tertiary"],
       "paint": {
-        "line-color": "#1A1A20",
+        "line-color": "#141720",
         "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 15, 1.5]
       }
     },
@@ -130,7 +130,7 @@ object OpenFreeMapStyle {
       "minzoom": 7,
       "filter": ["in", "class", "motorway", "trunk", "primary", "secondary"],
       "paint": {
-        "line-color": "#202026",
+        "line-color": "#1C202B",
         "line-width": ["interpolate", ["linear"], ["zoom"], 7, 0.6, 14, 2.2]
       }
     },
@@ -141,8 +141,8 @@ object OpenFreeMapStyle {
       "source-layer": "building",
       "minzoom": 13,
       "paint": {
-        "fill-color": "#1A1A20",
-        "fill-opacity": 0.7
+        "fill-color": "#13161E",
+        "fill-opacity": 0.78
       }
     },
     {
@@ -155,7 +155,7 @@ object OpenFreeMapStyle {
         "visibility": "none"
       },
       "paint": {
-        "fill-extrusion-color": "#1F1F27",
+        "fill-extrusion-color": "#1D202B",
         "fill-extrusion-height": ["coalesce", ["get", "render_height"], 14],
         "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
         "fill-extrusion-opacity": 0.85
@@ -169,7 +169,7 @@ object OpenFreeMapStyle {
       "minzoom": 4,
       "filter": ["all", [">=", "admin_level", 4], ["!=", "maritime", 1]],
       "paint": {
-        "line-color": "#1E1E24",
+        "line-color": "#232733",
         "line-width": 0.8,
         "line-dasharray": [3, 3]
       }
@@ -181,7 +181,7 @@ object OpenFreeMapStyle {
       "source-layer": "boundary",
       "filter": ["all", ["==", "admin_level", 2], ["!=", "maritime", 1]],
       "paint": {
-        "line-color": "#2A2A32",
+        "line-color": "#353A4A",
         "line-width": ["interpolate", ["linear"], ["zoom"], 1, 0.6, 6, 1.2]
       }
     },
@@ -199,8 +199,8 @@ object OpenFreeMapStyle {
         "text-max-width": 8
       },
       "paint": {
-        "text-color": "#71717A",
-        "text-halo-color": "#09090B",
+        "text-color": "#8B8E9B",
+        "text-halo-color": "#07090D",
         "text-halo-width": 1.2
       }
     },
@@ -219,8 +219,8 @@ object OpenFreeMapStyle {
         "text-letter-spacing": 0.12
       },
       "paint": {
-        "text-color": "#52525B",
-        "text-halo-color": "#09090B",
+        "text-color": "#686B78",
+        "text-halo-color": "#07090D",
         "text-halo-width": 1.2
       }
     }

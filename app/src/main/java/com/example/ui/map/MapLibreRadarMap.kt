@@ -603,7 +603,7 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
     style.addSource(GeoJsonSource(SRC_RINGS))
     style.addLayer(
         LineLayer(LYR_RINGS, SRC_RINGS).withProperties(
-            PropertyFactory.lineColor("#2A2A32"),
+            PropertyFactory.lineColor("#343744"),
             PropertyFactory.lineWidth(1.0f),
             PropertyFactory.lineDasharray(arrayOf(4f, 4f)),
             PropertyFactory.lineOpacity(0.75f)

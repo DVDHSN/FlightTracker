@@ -35,12 +35,12 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -83,7 +83,6 @@ import com.example.ui.theme.SkyTraceMonoStyles
 import com.example.ui.theme.SurfaceContainer
 import com.example.ui.theme.SurfaceContainerHigh
 import com.example.ui.theme.SurfaceContainerHighest
-import com.example.ui.theme.SurfaceContainerLow
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -157,11 +156,6 @@ fun FlightDetailsScreen(
         animationSpec = tween(180),
         label = "replay_tint"
     )
-    val bookmarkBorder by animateColorAsState(
-        targetValue = if (isSaved) PrimaryWhite else OutlineVariantBorder,
-        animationSpec = tween(180),
-        label = "flight_bookmark_border"
-    )
 
     Column(
         modifier = modifier
@@ -169,53 +163,44 @@ fun FlightDetailsScreen(
             .background(BackgroundObsidian)
     ) {
         // CONTEXTUAL TOP BAR
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(SurfaceContainerLow)
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.weight(1f)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("flight_details_back_button")
                 ) {
-                    Surface(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("flight_details_back_button"),
-                        shape = CircleShape,
-                        color = SurfaceContainer,
-                        border = BorderStroke(1.dp, OutlineVariantBorder),
-                        onClick = onBack
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = "Back",
-                                tint = PrimaryWhite,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                    Column {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "Back",
+                        tint = PrimaryWhite,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = displayTitle,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = PrimaryWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val topSubtitle = metadata?.modelName ?: aircraft?.originCountry
+                    if (!topSubtitle.isNullOrBlank()) {
                         Text(
-                            text = displayTitle,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = PrimaryWhite,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = metadata?.modelName
-                                ?: aircraft?.originCountry
-                                ?: "ADS-B Aircraft Telemetry",
+                            text = topSubtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = OnSurfaceVariantZinc,
                             maxLines = 1,
@@ -223,30 +208,25 @@ fun FlightDetailsScreen(
                         )
                     }
                 }
+            }
 
-                if (aircraft != null) {
-                    Surface(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("flight_details_bookmark_button"),
-                        shape = CircleShape,
-                        color = SurfaceContainer,
-                        border = BorderStroke(1.dp, bookmarkBorder),
-                        onClick = { onToggleSave(aircraft) }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                contentDescription = "Save aircraft",
-                                tint = PrimaryWhite,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+            if (aircraft != null) {
+                IconButton(
+                    onClick = { onToggleSave(aircraft) },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("flight_details_bookmark_button")
+                ) {
+                    Icon(
+                        imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                        contentDescription = "Save aircraft",
+                        tint = if (isSaved) SignalOrange else PrimaryWhite,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
-        HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
 
         AnimatedVisibility(
             visible = isLoadingMetadata,
@@ -270,338 +250,302 @@ fun FlightDetailsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // OPENFREEMAP FLIGHT TRAIL & PLAYBACK REPLAY CARD
+            // OPENFREEMAP FLIGHT TRAIL & PLAYBACK REPLAY
             item(key = "trail_playback_map_card") {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = SurfaceContainer,
-                    border = BorderStroke(1.dp, OutlineVariantBorder),
-                    modifier = Modifier.animateContentSize(
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                    )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(168.dp)
-                                .background(BackgroundObsidian)
-                        ) {
-                            val centerLat = playbackPoint?.latitude ?: aircraft?.latitude ?: 51.4700
-                            val centerLon = playbackPoint?.longitude ?: aircraft?.longitude ?: -0.4543
-                            val slicedTrack = if (trackPoints.size >= 2) {
-                                trackPoints.take((playbackIndex + 1).coerceIn(1, trackPoints.size))
-                            } else trackPoints
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(136.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(SurfaceContainer)
+                    ) {
+                        val centerLat = playbackPoint?.latitude ?: aircraft?.latitude ?: 51.4700
+                        val centerLon = playbackPoint?.longitude ?: aircraft?.longitude ?: -0.4543
+                        val slicedTrack = if (trackPoints.size >= 2) {
+                            trackPoints.take((playbackIndex + 1).coerceIn(1, trackPoints.size))
+                        } else trackPoints
 
-                            MapLibreMiniMap(
-                                centerLat = centerLat,
-                                centerLon = centerLon,
-                                zoom = if (playbackPoint != null || aircraft != null) 6.6f else 4.0f,
-                                focusAircraft = playbackAircraft,
-                                trailPoints = slicedTrack,
-                                showRings = false,
-                                showTrail = true,
-                                showLabel = true,
-                                radarSpectrumEnabled = preferences.radarSpectrumEnabled,
-                                terrain3dEnabled = preferences.terrain3dEnabled,
-                                modifier = Modifier.fillMaxSize()
+                        MapLibreMiniMap(
+                            centerLat = centerLat,
+                            centerLon = centerLon,
+                            zoom = if (playbackPoint != null || aircraft != null) 6.6f else 4.0f,
+                            focusAircraft = playbackAircraft,
+                            trailPoints = slicedTrack,
+                            showRings = false,
+                            showTrail = true,
+                            showLabel = true,
+                            radarSpectrumEnabled = preferences.radarSpectrumEnabled,
+                            terrain3dEnabled = preferences.terrain3dEnabled,
+                            modifier = Modifier.fillMaxSize()
+                        )
+
+                        if (playbackPoint != null) {
+                            Text(
+                                text = "${timeFormatter.format(Date(playbackPoint.timestampSec * 1000L))} · ${
+                                    UnitFormatters.formatAltitude(playbackPoint.baroAltitudeMeters, preferences.altitudeUnit)
+                                }",
+                                style = SkyTraceMonoStyles.MonoSmall,
+                                color = PrimaryWhite,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(8.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(BackgroundObsidian.copy(alpha = 0.78f))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
                             )
+                        }
+                    }
 
-                            if (playbackPoint != null) {
-                                Surface(
+                    if (trackPoints.size >= 2) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("trail_replay_play_button"),
+                                shape = CircleShape,
+                                color = SurfaceContainer,
+                                border = BorderStroke(0.5.dp, playButtonBorder),
+                                onClick = { isPlaying = !isPlaying }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                                        contentDescription = if (isPlaying) "Pause trail replay" else "Play trail replay",
+                                        tint = playButtonTint,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Slider(
+                                    value = playbackIndex.toFloat(),
+                                    onValueChange = {
+                                        isPlaying = false
+                                        playbackIndex = it.toInt().coerceIn(0, trackPoints.lastIndex)
+                                    },
+                                    valueRange = 0f..trackPoints.lastIndex.toFloat(),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = SignalOrange,
+                                        activeTrackColor = SignalOrange,
+                                        inactiveTrackColor = SurfaceContainerHighest
+                                    ),
                                     modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(10.dp),
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = SurfaceContainer.copy(alpha = 0.92f),
-                                    border = BorderStroke(1.dp, OutlineVariantBorder)
+                                        .fillMaxWidth()
+                                        .height(28.dp)
+                                        .testTag("trail_replay_slider")
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = "${timeFormatter.format(Date(playbackPoint.timestampSec * 1000L))} · ${
-                                            UnitFormatters.formatAltitude(playbackPoint.baroAltitudeMeters, preferences.altitudeUnit)
-                                        }",
+                                        text = "REPLAY",
                                         style = SkyTraceMonoStyles.MonoSmall,
-                                        color = PrimaryWhite,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        color = OutlineSilver
                                     )
-                                }
-                            }
-                        }
-
-                        if (trackPoints.size >= 2) {
-                            HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Surface(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .testTag("trail_replay_play_button"),
-                                    shape = CircleShape,
-                                    color = SurfaceContainerHigh,
-                                    border = BorderStroke(1.dp, playButtonBorder),
-                                    onClick = { isPlaying = !isPlaying }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                                            contentDescription = if (isPlaying) "Pause trail replay" else "Play trail replay",
-                                            tint = playButtonTint,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Slider(
-                                        value = playbackIndex.toFloat(),
-                                        onValueChange = {
-                                            isPlaying = false
-                                            playbackIndex = it.toInt().coerceIn(0, trackPoints.lastIndex)
-                                        },
-                                        valueRange = 0f..trackPoints.lastIndex.toFloat(),
-                                        colors = SliderDefaults.colors(
-                                            thumbColor = SignalOrange,
-                                            activeTrackColor = SignalOrange,
-                                            inactiveTrackColor = SurfaceContainerHighest
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(28.dp)
-                                            .testTag("trail_replay_slider")
+                                    Text(
+                                        text = "${playbackIndex + 1} / ${trackPoints.size}",
+                                        style = SkyTraceMonoStyles.MonoSmall,
+                                        color = OnSurfaceVariantZinc
                                     )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = "TRAIL REPLAY",
-                                            style = SkyTraceMonoStyles.MonoSmall,
-                                            color = OutlineSilver
-                                        )
-                                        Text(
-                                            text = "${playbackIndex + 1} / ${trackPoints.size} pts",
-                                            style = SkyTraceMonoStyles.MonoSmall,
-                                            color = OnSurfaceVariantZinc
-                                        )
-                                    }
                                 }
                             }
                         }
                     }
+                    HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
                 }
             }
 
-            // AIRCRAFT IDENTIFICATION CARD
+            // AIRCRAFT IDENTIFICATION (Clean borderless tabular block)
             item(key = "aircraft_id_card") {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = SurfaceContainer,
-                    border = BorderStroke(1.dp, OutlineVariantBorder),
-                    modifier = Modifier.animateContentSize(
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                    )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Text(
+                        text = "AIRCRAFT",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = OutlineSilver
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = "AIRCRAFT",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = OutlineSilver
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("ICAO24 Hex", style = MaterialTheme.typography.bodySmall, color = OnSurfaceVariantZinc)
-                                Text(
-                                    text = (aircraft?.icao24 ?: icao24).uppercase(),
-                                    style = SkyTraceMonoStyles.MonoMedium,
-                                    color = PrimaryWhite
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Registration", style = MaterialTheme.typography.bodySmall, color = OnSurfaceVariantZinc)
-                                Text(
-                                    text = metadata?.registration ?: "Unavailable",
-                                    style = SkyTraceMonoStyles.MonoMedium,
-                                    color = PrimaryWhite
-                                )
-                            }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("ICAO24", style = MaterialTheme.typography.labelSmall, color = OnSurfaceVariantZinc)
+                            Text(
+                                text = (aircraft?.icao24 ?: icao24).uppercase(),
+                                style = SkyTraceMonoStyles.MonoMedium,
+                                color = PrimaryWhite
+                            )
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Model / Type", style = MaterialTheme.typography.bodySmall, color = OnSurfaceVariantZinc)
-                                Text(
-                                    text = metadata?.modelName ?: metadata?.typeCode ?: aircraft?.originCountry ?: "Unknown",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = PrimaryWhite,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Operator", style = MaterialTheme.typography.bodySmall, color = OnSurfaceVariantZinc)
-                                Text(
-                                    text = metadata?.operatorName ?: aircraft?.originCountry ?: "Unavailable",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = PrimaryWhite,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("REGISTRATION", style = MaterialTheme.typography.labelSmall, color = OnSurfaceVariantZinc)
+                            Text(
+                                text = metadata?.registration ?: "—",
+                                style = SkyTraceMonoStyles.MonoMedium,
+                                color = PrimaryWhite
+                            )
                         }
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("MODEL", style = MaterialTheme.typography.labelSmall, color = OnSurfaceVariantZinc)
+                            Text(
+                                text = metadata?.modelName ?: metadata?.typeCode ?: aircraft?.originCountry ?: "Unknown",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = PrimaryWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("OPERATOR", style = MaterialTheme.typography.labelSmall, color = OnSurfaceVariantZinc)
+                            Text(
+                                text = metadata?.operatorName ?: aircraft?.originCountry ?: "—",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = PrimaryWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
                 }
             }
 
-            // ROUTE & SCHEDULE (Real OpenSky flight leg when available, honest fallback otherwise)
+            // ROUTE & SCHEDULE (Concise hairline section)
             item(key = "route_integrity_card") {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (recentRoute != null) SurfaceContainer else SurfaceContainerLow,
-                    border = BorderStroke(1.dp, OutlineVariantBorder),
-                    modifier = Modifier.animateContentSize(
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                    )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = "ROUTE & SCHEDULE",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = OutlineSilver
-                        )
-                        if (recentRoute != null) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = recentRoute.estDepartureAirport ?: "----",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = PrimaryWhite
-                                )
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                                    contentDescription = null,
-                                    tint = SignalOrange,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = recentRoute.estArrivalAirport ?: "----",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = PrimaryWhite
-                                )
-                            }
+                    Text(
+                        text = "ROUTE",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = OutlineSilver
+                    )
+                    if (recentRoute != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = "Latest logged OpenSky leg (${recentRoute.callsign}) · Live ADS-B coordinates update independently.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = OnSurfaceVariantZinc
+                                text = recentRoute.estDepartureAirport ?: "----",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = PrimaryWhite
                             )
-                        } else {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Info,
-                                    contentDescription = null,
-                                    tint = OnSurfaceVariantZinc,
-                                    modifier = Modifier
-                                        .padding(top = 2.dp)
-                                        .size(20.dp)
-                                )
-                                Text(
-                                    text = "Origin, destination, and schedule are unavailable from live ADS-B telemetry for this flight. Live position and altitude continue updating when in range.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = OnSurfaceVariantZinc
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                                contentDescription = null,
+                                tint = SignalOrange,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = recentRoute.estArrivalAirport ?: "----",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = PrimaryWhite
+                            )
                         }
+                        Text(
+                            text = "Latest OpenSky leg · ${recentRoute.callsign}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = OnSurfaceVariantZinc
+                        )
+                    } else {
+                        Text(
+                            text = "Route unavailable",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = OnSurfaceVariantZinc
+                        )
                     }
+                    HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
                 }
             }
 
             // CURRENT POSITION & TELEMETRY
             if (aircraft != null) {
                 item(key = "current_position_card") {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = SurfaceContainer,
-                        border = BorderStroke(1.dp, OutlineVariantBorder)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                            Text(
+                                text = "TELEMETRY",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = OutlineSilver
+                            )
+                            Text(
+                                text = UnitFormatters.formatCoordinates(aircraft.latitude, aircraft.longitude),
+                                style = SkyTraceMonoStyles.MonoSmall,
+                                color = OnSurfaceVariantZinc
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("ALTITUDE", style = MaterialTheme.typography.labelSmall, color = OutlineSilver)
                                 Text(
-                                    text = "CURRENT POSITION",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = OutlineSilver
-                                )
-                                Text(
-                                    text = UnitFormatters.formatCoordinates(aircraft.latitude, aircraft.longitude),
-                                    style = SkyTraceMonoStyles.MonoSmall,
-                                    color = OnSurfaceVariantZinc
+                                    text = UnitFormatters.formatAltitude(
+                                        aircraft.effectiveAltitudeMeters,
+                                        preferences.altitudeUnit,
+                                        aircraft.onGround
+                                    ),
+                                    style = SkyTraceMonoStyles.MonoMedium,
+                                    color = PrimaryWhite
                                 )
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("ALTITUDE", style = MaterialTheme.typography.labelSmall, color = OutlineSilver)
-                                    Text(
-                                        text = UnitFormatters.formatAltitude(
-                                            aircraft.effectiveAltitudeMeters,
-                                            preferences.altitudeUnit,
-                                            aircraft.onGround
-                                        ),
-                                        style = SkyTraceMonoStyles.MonoMedium,
-                                        color = PrimaryWhite
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("SPEED", style = MaterialTheme.typography.labelSmall, color = OutlineSilver)
-                                    Text(
-                                        text = UnitFormatters.formatSpeed(aircraft.velocityMps, preferences.speedUnit),
-                                        style = SkyTraceMonoStyles.MonoMedium,
-                                        color = PrimaryWhite
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("HEADING", style = MaterialTheme.typography.labelSmall, color = OutlineSilver)
-                                    Text(
-                                        text = UnitFormatters.formatHeading(aircraft.trueTrackDeg),
-                                        style = SkyTraceMonoStyles.MonoMedium,
-                                        color = PrimaryWhite
-                                    )
-                                }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("SPEED", style = MaterialTheme.typography.labelSmall, color = OutlineSilver)
+                                Text(
+                                    text = UnitFormatters.formatSpeed(aircraft.velocityMps, preferences.speedUnit),
+                                    style = SkyTraceMonoStyles.MonoMedium,
+                                    color = PrimaryWhite
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("HEADING", style = MaterialTheme.typography.labelSmall, color = OutlineSilver)
+                                Text(
+                                    text = UnitFormatters.formatHeading(aircraft.trueTrackDeg),
+                                    style = SkyTraceMonoStyles.MonoMedium,
+                                    color = PrimaryWhite
+                                )
                             }
                         }
+                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
                     }
                 }
             }
 
-            // ALTITUDE PROFILE SPARKLINE (synchronized with Trail Replay cursor)
+            // ALTITUDE PROFILE SPARKLINE
             item(key = "altitude_profile_card") {
                 val validPoints = remember(trackPoints) {
                     trackPoints.filter { it.baroAltitudeMeters != null }
@@ -629,133 +573,129 @@ fun FlightDetailsScreen(
                     (aircraft.verticalRateMps ?: 0.0) < -1.5 -> "Descending"
                     else -> "Cruising"
                 }
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = SurfaceContainer,
-                    border = BorderStroke(1.dp, OutlineVariantBorder),
-                    modifier = Modifier.animateContentSize(
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                    )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Text(
+                            text = "ALTITUDE PROFILE (${validPoints.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = OutlineSilver
+                        )
+                        Text(
+                            text = trendLabel,
+                            style = SkyTraceMonoStyles.MonoSmall,
+                            color = PrimaryWhite
+                        )
+                    }
+
+                    if (validPoints.size >= 2) {
+                        val minAlt = validPoints.minOf { it.baroAltitudeMeters!! }
+                        val maxAlt = validPoints.maxOf { it.baroAltitudeMeters!! }
+                        val range = (maxAlt - minAlt).coerceAtLeast(100.0)
+
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(68.dp)
+                        ) {
+                            val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))
+                            drawLine(
+                                color = SurfaceContainerHighest,
+                                start = Offset(0f, size.height * 0.25f),
+                                end = Offset(size.width, size.height * 0.25f),
+                                strokeWidth = 1.dp.toPx(),
+                                pathEffect = dash
+                            )
+                            drawLine(
+                                color = SurfaceContainerHighest,
+                                start = Offset(0f, size.height * 0.75f),
+                                end = Offset(size.width, size.height * 0.75f),
+                                strokeWidth = 1.dp.toPx(),
+                                pathEffect = dash
+                            )
+
+                            val path = Path()
+                            var playheadOffset = Offset.Zero
+                            validPoints.forEachIndexed { idx, pt ->
+                                val x = (idx.toFloat() / (validPoints.size - 1).toFloat()) * size.width
+                                val normY = ((pt.baroAltitudeMeters!! - minAlt) / range).toFloat()
+                                val y = size.height - (normY * (size.height - 18.dp.toPx()) + 9.dp.toPx())
+                                val off = Offset(x, y)
+                                if (idx == 0) path.moveTo(off.x, off.y) else path.lineTo(off.x, off.y)
+                                if (idx == activeValidIdx) {
+                                    playheadOffset = off
+                                }
+                            }
+                            drawPath(
+                                path = path,
+                                color = SignalOrange,
+                                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                            )
+
+                            if (activeValidIdx in validPoints.indices) {
+                                drawLine(
+                                    color = PrimaryWhite.copy(alpha = 0.28f),
+                                    start = Offset(playheadOffset.x, 4.dp.toPx()),
+                                    end = Offset(playheadOffset.x, size.height - 4.dp.toPx()),
+                                    strokeWidth = 1.dp.toPx()
+                                )
+                                drawCircle(
+                                    color = SignalOrange.copy(alpha = 0.28f),
+                                    radius = 7.dp.toPx(),
+                                    center = playheadOffset
+                                )
+                                drawCircle(
+                                    color = PrimaryWhite,
+                                    radius = 3.5.dp.toPx(),
+                                    center = playheadOffset
+                                )
+                            }
+                        }
+
+                        val firstAlt = validPoints.first().baroAltitudeMeters
+                        val activeAlt = validPoints.getOrNull(activeValidIdx)?.baroAltitudeMeters
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "ALTITUDE PROFILE (${validPoints.size} SAMPLES)",
-                                style = MaterialTheme.typography.labelMedium,
+                                text = "Start · ${UnitFormatters.formatAltitude(firstAlt, preferences.altitudeUnit)}",
+                                style = SkyTraceMonoStyles.MonoSmall,
                                 color = OutlineSilver
                             )
                             Text(
-                                text = trendLabel,
+                                text = if (activeValidIdx == validPoints.lastIndex) {
+                                    "Now · ${UnitFormatters.formatAltitude(activeAlt, preferences.altitudeUnit)}"
+                                } else {
+                                    "Cursor · ${UnitFormatters.formatAltitude(activeAlt, preferences.altitudeUnit)}"
+                                },
                                 style = SkyTraceMonoStyles.MonoSmall,
                                 color = PrimaryWhite
                             )
                         }
-
-                        if (validPoints.size >= 2) {
-                            val minAlt = validPoints.minOf { it.baroAltitudeMeters!! }
-                            val maxAlt = validPoints.maxOf { it.baroAltitudeMeters!! }
-                            val range = (maxAlt - minAlt).coerceAtLeast(100.0)
-
-                            Canvas(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(72.dp)
-                            ) {
-                                val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))
-                                drawLine(
-                                    color = SurfaceContainerHighest,
-                                    start = Offset(0f, size.height * 0.25f),
-                                    end = Offset(size.width, size.height * 0.25f),
-                                    strokeWidth = 1.dp.toPx(),
-                                    pathEffect = dash
+                    } else {
+                        Text(
+                            text = "Altitude: ${
+                                UnitFormatters.formatAltitude(
+                                    aircraft?.effectiveAltitudeMeters,
+                                    preferences.altitudeUnit,
+                                    aircraft?.onGround == true
                                 )
-                                drawLine(
-                                    color = SurfaceContainerHighest,
-                                    start = Offset(0f, size.height * 0.75f),
-                                    end = Offset(size.width, size.height * 0.75f),
-                                    strokeWidth = 1.dp.toPx(),
-                                    pathEffect = dash
-                                )
-
-                                val path = Path()
-                                var playheadOffset = Offset.Zero
-                                validPoints.forEachIndexed { idx, pt ->
-                                    val x = (idx.toFloat() / (validPoints.size - 1).toFloat()) * size.width
-                                    val normY = ((pt.baroAltitudeMeters!! - minAlt) / range).toFloat()
-                                    val y = size.height - (normY * (size.height - 18.dp.toPx()) + 9.dp.toPx())
-                                    val off = Offset(x, y)
-                                    if (idx == 0) path.moveTo(off.x, off.y) else path.lineTo(off.x, off.y)
-                                    if (idx == activeValidIdx) {
-                                        playheadOffset = off
-                                    }
-                                }
-                                drawPath(
-                                    path = path,
-                                    color = SignalOrange,
-                                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                                )
-
-                                if (activeValidIdx in validPoints.indices) {
-                                    drawLine(
-                                        color = PrimaryWhite.copy(alpha = 0.28f),
-                                        start = Offset(playheadOffset.x, 4.dp.toPx()),
-                                        end = Offset(playheadOffset.x, size.height - 4.dp.toPx()),
-                                        strokeWidth = 1.dp.toPx()
-                                    )
-                                    drawCircle(
-                                        color = SignalOrange.copy(alpha = 0.28f),
-                                        radius = 7.dp.toPx(),
-                                        center = playheadOffset
-                                    )
-                                    drawCircle(
-                                        color = PrimaryWhite,
-                                        radius = 3.5.dp.toPx(),
-                                        center = playheadOffset
-                                    )
-                                }
-                            }
-
-                            val firstAlt = validPoints.first().baroAltitudeMeters
-                            val activeAlt = validPoints.getOrNull(activeValidIdx)?.baroAltitudeMeters
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Start · ${UnitFormatters.formatAltitude(firstAlt, preferences.altitudeUnit)}",
-                                    style = SkyTraceMonoStyles.MonoSmall,
-                                    color = OutlineSilver
-                                )
-                                Text(
-                                    text = if (activeValidIdx == validPoints.lastIndex) {
-                                        "Now · ${UnitFormatters.formatAltitude(activeAlt, preferences.altitudeUnit)}"
-                                    } else {
-                                        "Cursor · ${UnitFormatters.formatAltitude(activeAlt, preferences.altitudeUnit)}"
-                                    },
-                                    style = SkyTraceMonoStyles.MonoSmall,
-                                    color = PrimaryWhite
-                                )
-                            }
-                        } else {
-                            Text(
-                                text = "Current recorded altitude: ${
-                                    UnitFormatters.formatAltitude(
-                                        aircraft?.effectiveAltitudeMeters,
-                                        preferences.altitudeUnit,
-                                        aircraft?.onGround == true
-                                    )
-                                }. Live samples will plot here as new track points arrive.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = OnSurfaceVariantZinc
-                            )
-                        }
+                            }",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = OnSurfaceVariantZinc
+                        )
                     }
                 }
             }
@@ -765,14 +705,14 @@ fun FlightDetailsScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(SurfaceContainerLow)
+                .background(BackgroundObsidian)
         ) {
-            HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
+            HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 PrimaryActionButton(
                     text = "Show on Live Map",

@@ -53,6 +53,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.DataFreshness
+import com.example.ui.theme.BackgroundObsidian
 import com.example.ui.theme.OnPrimaryObsidian
 import com.example.ui.theme.OnSurfaceVariantZinc
 import com.example.ui.theme.OutlineSilver
@@ -80,8 +82,6 @@ import com.example.ui.theme.SignalOrange
 import com.example.ui.theme.SkyTraceMonoStyles
 import com.example.ui.theme.SurfaceContainer
 import com.example.ui.theme.SurfaceContainerHigh
-import com.example.ui.theme.SurfaceContainerHighest
-import com.example.ui.theme.SurfaceContainerLow
 
 enum class TopLevelTab(
     val route: String,
@@ -106,38 +106,38 @@ fun SkyTraceBottomNavBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(SurfaceContainerLow)
+            .background(BackgroundObsidian)
     ) {
-        HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             TopLevelTab.entries.forEach { tab ->
                 val selected = tab == currentTab
                 val contentColor by animateColorAsState(
-                    targetValue = if (selected) PrimaryWhite else OnSurfaceVariantZinc,
-                    animationSpec = tween(180),
+                    targetValue = if (selected) PrimaryWhite else OutlineSilver,
+                    animationSpec = tween(160),
                     label = "nav_color"
                 )
-                val pillColor by animateColorAsState(
-                    targetValue = if (selected) SurfaceContainerHighest else Color.Transparent,
-                    animationSpec = tween(200),
-                    label = "nav_pill"
+                val indicatorAlpha by animateFloatAsState(
+                    targetValue = if (selected) 1f else 0f,
+                    animationSpec = tween(160),
+                    label = "nav_ind_alpha"
                 )
                 val iconScale by animateFloatAsState(
-                    targetValue = if (selected) 1.08f else 1.0f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                    targetValue = if (selected) 1.05f else 1.0f,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
                     label = "nav_scale"
                 )
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(54.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(8.dp))
                         .clickable { onSelectTab(tab) }
                         .testTag(tab.testTag),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -145,24 +145,24 @@ fun SkyTraceBottomNavBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(46.dp)
-                            .height(28.dp)
+                            .width(14.dp)
+                            .height(2.dp)
+                            .graphicsLayer { alpha = indicatorAlpha }
                             .clip(RoundedCornerShape(999.dp))
-                            .background(pillColor),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (selected) tab.filledIcon else tab.outlinedIcon,
-                            contentDescription = tab.label,
-                            tint = contentColor,
-                            modifier = Modifier
-                                .size(20.dp)
-                                .graphicsLayer {
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                }
-                        )
-                    }
+                            .background(SignalOrange)
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Icon(
+                        imageVector = if (selected) tab.filledIcon else tab.outlinedIcon,
+                        contentDescription = tab.label,
+                        tint = contentColor,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            }
+                    )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = tab.label,
@@ -190,7 +190,7 @@ fun SkyTraceSearchField(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val borderColor by animateColorAsState(
-        targetValue = if (activeBorder || isFocused || value.isNotEmpty()) PrimaryWhite else OutlineVariantBorder,
+        targetValue = if (activeBorder || isFocused || value.isNotEmpty()) OutlineSilver else OutlineVariantBorder,
         animationSpec = tween(180),
         label = "search_border"
     )
@@ -203,15 +203,15 @@ fun SkyTraceSearchField(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp),
-        shape = RoundedCornerShape(16.dp),
+            .height(44.dp),
+        shape = RoundedCornerShape(14.dp),
         color = containerColor,
-        border = BorderStroke(1.dp, borderColor)
+        border = BorderStroke(0.8.dp, borderColor)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(start = 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -219,7 +219,7 @@ fun SkyTraceSearchField(
                 imageVector = Icons.Outlined.Search,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
             Box(
                 modifier = Modifier.weight(1f),
@@ -229,7 +229,7 @@ fun SkyTraceSearchField(
                     Text(
                         text = placeholder,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = OutlineSilver,
+                        color = OnSurfaceVariantZinc,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -289,7 +289,8 @@ fun FilterChipPill(
 
     Surface(
         modifier = modifier
-            .height(if (compact) 32.dp else 36.dp)
+            .minimumInteractiveComponentSize()
+            .height(if (compact) 30.dp else 34.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -297,12 +298,12 @@ fun FilterChipPill(
             .testTag(testTag),
         shape = RoundedCornerShape(999.dp),
         color = bgColor,
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(0.8.dp, borderColor),
         interactionSource = interactionSource,
         onClick = onClick
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = if (compact) 12.dp else 14.dp),
+            modifier = Modifier.padding(horizontal = if (compact) 11.dp else 13.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -311,6 +312,60 @@ fun FilterChipPill(
                 color = textColor,
                 maxLines = 1
             )
+        }
+    }
+}
+
+@Composable
+fun <T> MinimalTabStrip(
+    tabs: List<Triple<T, String, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        tabs.forEach { (item, label, tag) ->
+            val isSelected = item == selected
+            val textColor by animateColorAsState(
+                targetValue = if (isSelected) PrimaryWhite else OnSurfaceVariantZinc,
+                animationSpec = tween(160),
+                label = "min_tab_txt"
+            )
+            val indicatorColor by animateColorAsState(
+                targetValue = if (isSelected) SignalOrange else Color.Transparent,
+                animationSpec = tween(180),
+                label = "min_tab_ind"
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onSelect(item) }
+                    .testTag(tag),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Box(
+                    modifier = Modifier
+                        .width(24.dp)
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(indicatorColor)
+                )
+            }
         }
     }
 }
@@ -417,6 +472,7 @@ fun PrimaryActionButton(
 
     Surface(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .height(minHeightDp.dp)
             .graphicsLayer {
                 scaleX = scale

@@ -7,8 +7,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -31,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FlightLand
@@ -43,7 +43,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -66,7 +65,7 @@ import com.example.domain.model.AirportFlight
 import com.example.domain.model.MetarReport
 import com.example.domain.model.UnitFormatters
 import com.example.domain.model.UserPreferences
-import com.example.ui.components.FilterChipPill
+import com.example.ui.components.MinimalTabStrip
 import com.example.ui.components.PrimaryActionButton
 import com.example.ui.components.SkyTraceSearchField
 import com.example.ui.map.LatLon
@@ -79,8 +78,6 @@ import com.example.ui.theme.PrimaryWhite
 import com.example.ui.theme.SignalOrange
 import com.example.ui.theme.SkyTraceMonoStyles
 import com.example.ui.theme.SurfaceContainer
-import com.example.ui.theme.SurfaceContainerHigh
-import com.example.ui.theme.SurfaceContainerLow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -128,9 +125,8 @@ fun AirportsScreen(
 
     val nearestHub = sortedAirports.firstOrNull { it.isMajorHub } ?: sortedAirports.firstOrNull()
     val nearbyGrid = remember(sortedAirports, nearestHub) {
-        sortedAirports.filter { it.iata != nearestHub?.iata }.take(14)
+        sortedAirports.filter { it.iata != nearestHub?.iata }.take(16)
     }
-    val nearbyRows = remember(nearbyGrid) { nearbyGrid.chunked(2) }
     val nearbyCounts = remember(aircraftList, nearbyGrid) {
         nearbyGrid.associate { ap ->
             ap.iata to UnitFormatters.countWithinNm(ap.latitude, ap.longitude, aircraftList, 35.0)
@@ -150,35 +146,22 @@ fun AirportsScreen(
             .fillMaxSize()
             .background(BackgroundObsidian)
     ) {
-        // HEADER
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(SurfaceContainerLow)
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Text(
-                    text = "Airports",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = PrimaryWhite
-                )
-                Text(
-                    text = nearestHub?.let { "Near ${it.city}" } ?: "Worldwide",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = OnSurfaceVariantZinc
-                )
-            }
+            Text(
+                text = "Airports",
+                style = MaterialTheme.typography.headlineMedium,
+                color = PrimaryWhite
+            )
             SkyTraceSearchField(
                 value = filterQuery,
                 onValueChange = { filterQuery = it },
-                placeholder = "Filter global airports (IATA, city, country)…",
+                placeholder = "Search IATA, city, or country",
                 trailingContent = {
                     if (filterQuery.isNotEmpty()) {
                         IconButton(
@@ -197,12 +180,12 @@ fun AirportsScreen(
                 modifier = Modifier.testTag("airports_search_field")
             )
         }
-        HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (nearestHub != null) {
                 item(key = "nearest_hub_${nearestHub.icao}") {
@@ -224,150 +207,129 @@ fun AirportsScreen(
                     val metar = metarMap[nearestHub.icao.uppercase()]
                     val board = airportBoards[nearestHub.icao.uppercase()]
 
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "NEAREST HUB",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = OutlineSilver
-                        )
-                        Surface(
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("nearest_hub_card"),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "NEAREST HUB",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = OutlineSilver
+                            )
+                            Text(
+                                text = UnitFormatters.formatDistance(distNm, preferences.distanceUnit),
+                                style = SkyTraceMonoStyles.MonoSmall,
+                                color = OnSurfaceVariantZinc
+                            )
+                        }
+
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("nearest_hub_card"),
-                            shape = RoundedCornerShape(16.dp),
-                            color = SurfaceContainer,
-                            border = BorderStroke(1.dp, OutlineVariantBorder)
+                                .height(96.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(0.5.dp, OutlineVariantBorder, RoundedCornerShape(12.dp))
+                                .background(SurfaceContainer)
                         ) {
-                            Column {
-                                // Live OpenFreeMap + MapLibre Airport Runway & Approach Preview
-                                Box(
+                            key(nearestHub.icao) {
+                                MapLibreMiniMap(
+                                    centerLat = nearestHub.latitude,
+                                    centerLon = nearestHub.longitude,
+                                    zoom = 12.6f,
+                                    focusAirport = nearestHub,
+                                    nearbyAircraft = nearbyAircraft,
+                                    showRings = true,
+                                    ringRadiusNm = 15.0,
+                                    showTrail = false,
+                                    radarSpectrumEnabled = preferences.radarSpectrumEnabled,
+                                    terrain3dEnabled = preferences.terrain3dEnabled,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+
+                            val catPrefix = metar?.flightCategory?.uppercase()?.let { "$it · " } ?: ""
+                            Text(
+                                text = "$catPrefix${nearbyAircraft.size} nearby",
+                                style = SkyTraceMonoStyles.MonoSmall,
+                                color = PrimaryWhite,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(BackgroundObsidian.copy(alpha = 0.78f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = nearestHub.iata,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = PrimaryWhite
+                                )
+                                Text(
+                                    text = "${nearestHub.city} · ${nearestHub.country}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OnSurfaceVariantZinc,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { onToggleSaveAirport(nearestHub.iata) },
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(148.dp)
-                                        .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                                        .background(BackgroundObsidian)
+                                        .size(48.dp)
+                                        .testTag("save_nearest_hub_button")
                                 ) {
-                                    key(nearestHub.icao) {
-                                        MapLibreMiniMap(
-                                            centerLat = nearestHub.latitude,
-                                            centerLon = nearestHub.longitude,
-                                            zoom = 12.6f,
-                                            focusAirport = nearestHub,
-                                            nearbyAircraft = nearbyAircraft,
-                                            showRings = true,
-                                            ringRadiusNm = 15.0,
-                                            showTrail = false,
-                                            radarSpectrumEnabled = preferences.radarSpectrumEnabled,
-                                            terrain3dEnabled = preferences.terrain3dEnabled,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    }
-
-                                    Row(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(8.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        metar?.flightCategory?.let { cat ->
-                                            FlightCategoryPill(cat)
-                                        }
-                                        Surface(
-                                            shape = RoundedCornerShape(4.dp),
-                                            color = SurfaceContainer.copy(alpha = 0.92f),
-                                            border = BorderStroke(1.dp, OutlineVariantBorder)
-                                        ) {
-                                            Text(
-                                                text = "${nearbyAircraft.size} nearby",
-                                                style = SkyTraceMonoStyles.MonoSmall,
-                                                color = PrimaryWhite,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
-
-                                Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Text(
-                                                text = nearestHub.iata,
-                                                style = MaterialTheme.typography.headlineMedium,
-                                                color = PrimaryWhite
-                                            )
-                                            Text(
-                                                text = nearestHub.icao,
-                                                style = SkyTraceMonoStyles.MonoSmall,
-                                                color = OnSurfaceVariantZinc
-                                            )
-                                        }
-                                        Text(
-                                            text = nearestHub.name,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = PrimaryWhite
-                                        )
-                                        Text(
-                                            text = "${UnitFormatters.formatDistance(distNm, preferences.distanceUnit)} away · ${nearestHub.city}, ${nearestHub.country}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = OnSurfaceVariantZinc
-                                        )
-                                    }
-
-                                    if (metar != null) {
-                                        MetarWeatherStrip(metar = metar)
-                                    }
-
-                                    AirportOperationsBoard(
-                                        airport = nearestHub,
-                                        nearbyAircraft = nearbyAircraft,
-                                        board = board,
-                                        preferences = preferences,
-                                        onSelectAircraft = onSelectAircraft
+                                    Icon(
+                                        imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                                        contentDescription = "Save ${nearestHub.iata} airport",
+                                        tint = PrimaryWhite,
+                                        modifier = Modifier.size(20.dp)
                                     )
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        PrimaryActionButton(
-                                            text = "View on Map",
-                                            leadingIcon = Icons.Outlined.Radar,
-                                            onClick = { onViewAirportOnMap(nearestHub) },
-                                            minHeightDp = 48,
-                                            testTag = "view_nearest_hub_on_map",
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Surface(
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .testTag("save_nearest_hub_button"),
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = SurfaceContainerHigh,
-                                            border = BorderStroke(1.dp, if (isSaved) PrimaryWhite else OutlineVariantBorder),
-                                            onClick = { onToggleSaveAirport(nearestHub.iata) }
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                                    contentDescription = "Save ${nearestHub.iata} airport",
-                                                    tint = PrimaryWhite,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                        }
-                                    }
+                                }
+                                IconButton(
+                                    onClick = { onViewAirportOnMap(nearestHub) },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("view_nearest_hub_on_map")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Radar,
+                                        contentDescription = "View ${nearestHub.iata} on map",
+                                        tint = SignalOrange,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                             }
                         }
+
+                        if (metar != null) {
+                            MetarWeatherStrip(metar = metar)
+                        }
+
+                        AirportOperationsBoard(
+                            airport = nearestHub,
+                            nearbyAircraft = nearbyAircraft,
+                            board = board,
+                            preferences = preferences,
+                            onSelectAircraft = onSelectAircraft
+                        )
+
+                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
                     }
                 }
             }
@@ -381,64 +343,35 @@ fun AirportsScreen(
                     )
                 }
 
-                items(nearbyRows.size, key = { idx -> nearbyRows[idx].joinToString("_") { it.iata } }) { rowIdx ->
-                    val pair = nearbyRows[rowIdx]
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateItem(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        pair.forEach { ap ->
-                            val dist = remember(referenceCenter, ap) {
-                                UnitFormatters.distanceNauticalMiles(
-                                    referenceCenter.lat,
-                                    referenceCenter.lon,
-                                    ap.latitude,
-                                    ap.longitude
-                                )
-                            }
-                            NearbyAirportBentoCard(
-                                airport = ap,
-                                distanceText = UnitFormatters.formatDistance(dist, preferences.distanceUnit),
-                                flightsCount = nearbyCounts[ap.iata] ?: 0,
-                                metarCategory = metarMap[ap.icao.uppercase()]?.flightCategory,
-                                onClick = { inspectedAirport = ap },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (pair.size == 1) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
+                items(nearbyGrid.size, key = { idx -> nearbyGrid[idx].iata }) { idx ->
+                    val ap = nearbyGrid[idx]
+                    val dist = remember(referenceCenter, ap) {
+                        UnitFormatters.distanceNauticalMiles(
+                            referenceCenter.lat,
+                            referenceCenter.lon,
+                            ap.latitude,
+                            ap.longitude
+                        )
                     }
+                    NearbyAirportListRow(
+                        airport = ap,
+                        distanceText = UnitFormatters.formatDistance(dist, preferences.distanceUnit),
+                        flightsCount = nearbyCounts[ap.iata] ?: 0,
+                        metarCategory = metarMap[ap.icao.uppercase()]?.flightCategory,
+                        onClick = { inspectedAirport = ap },
+                        modifier = Modifier.animateItem()
+                    )
                 }
             }
 
             if (sortedAirports.isEmpty()) {
                 item(key = "empty_airports_filter") {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = SurfaceContainerLow,
-                        border = BorderStroke(1.dp, OutlineVariantBorder)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "No matching airports",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = PrimaryWhite
-                            )
-                            Text(
-                                text = "Try searching by 3-letter IATA, 4-letter ICAO, city, or country.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = OnSurfaceVariantZinc
-                            )
-                        }
-                    }
+                    Text(
+                        text = "No matching airports.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = OnSurfaceVariantZinc,
+                        modifier = Modifier.padding(vertical = 24.dp)
+                    )
                 }
             }
         }
@@ -576,70 +509,45 @@ fun AirportsScreen(
 private fun MetarWeatherStrip(metar: MetarReport) {
     var showRaw by remember { mutableStateOf(false) }
 
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = SurfaceContainerLow,
-        border = BorderStroke(1.dp, OutlineVariantBorder),
-        onClick = { showRaw = !showRaw }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable { showRaw = !showRaw }
+            .animateContentSize()
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .animateContentSize()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Air,
-                        contentDescription = null,
-                        tint = SignalOrange,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "LIVE METAR",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = OutlineSilver
-                    )
-                }
-                metar.flightCategory?.let { FlightCategoryPill(it) }
-            }
+        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+        Spacer(modifier = Modifier.height(2.dp))
 
-            val windPart = when {
-                metar.windSpeedKt == null -> null
-                metar.windGustKt != null -> "Wind ${metar.windDirDeg?.let { "%03d°".format(it) } ?: "VRB"} ${metar.windSpeedKt}G${metar.windGustKt}kt"
-                else -> "Wind ${metar.windDirDeg?.let { "%03d°".format(it) } ?: "VRB"} ${metar.windSpeedKt}kt"
-            }
-            val visPart = metar.visibilityStr?.let { "Vis $it" }
-            val tempPart = if (metar.tempC != null) {
-                val dp = metar.dewpointC?.let { "/${it.toInt()}" } ?: ""
-                "${metar.tempC.toInt()}${dp}°C"
-            } else null
-            val qnhPart = metar.altimeterHpa?.let { "${it.toInt()} hPa" }
+        val windPart = when {
+            metar.windSpeedKt == null -> null
+            metar.windGustKt != null -> "Wind ${metar.windDirDeg?.let { "%03d°".format(it) } ?: "VRB"} ${metar.windSpeedKt}G${metar.windGustKt}kt"
+            else -> "Wind ${metar.windDirDeg?.let { "%03d°".format(it) } ?: "VRB"} ${metar.windSpeedKt}kt"
+        }
+        val visPart = metar.visibilityStr?.let { "Vis $it" }
+        val tempPart = if (metar.tempC != null) {
+            val dp = metar.dewpointC?.let { "/${it.toInt()}" } ?: ""
+            "${metar.tempC.toInt()}${dp}°C"
+        } else null
+        val qnhPart = metar.altimeterHpa?.let { "${it.toInt()} hPa" }
 
+        Text(
+            text = listOfNotNull(windPart, visPart, tempPart, qnhPart, metar.wxString?.takeIf { it.isNotBlank() })
+                .joinToString(" · ")
+                .ifBlank { "Weather observation active" },
+            style = SkyTraceMonoStyles.MonoSmall,
+            color = PrimaryWhite
+        )
+
+        AnimatedVisibility(visible = showRaw) {
             Text(
-                text = listOfNotNull(windPart, visPart, tempPart, qnhPart, metar.wxString?.takeIf { it.isNotBlank() })
-                    .joinToString(" · ")
-                    .ifBlank { "Weather observation active" },
+                text = metar.rawOb,
                 style = SkyTraceMonoStyles.MonoSmall,
-                color = PrimaryWhite
+                color = OnSurfaceVariantZinc
             )
-
-            AnimatedVisibility(visible = showRaw) {
-                Text(
-                    text = metar.rawOb,
-                    style = SkyTraceMonoStyles.MonoSmall,
-                    color = OnSurfaceVariantZinc
-                )
-            }
         }
     }
 }
@@ -661,12 +569,10 @@ private fun AirportOperationsBoard(
         nearbyAircraft.filter { !it.onGround && (it.verticalRateMps ?: 0.0) > 1.0 }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            AirportBoardTab.entries.forEach { tab ->
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+        MinimalTabStrip(
+            tabs = AirportBoardTab.entries.map { tab ->
                 val countSuffix = when (tab) {
                     AirportBoardTab.NEARBY -> " (${nearbyAircraft.size})"
                     AirportBoardTab.ARRIVALS -> {
@@ -678,43 +584,33 @@ private fun AirportOperationsBoard(
                         if (c > 0) " ($c)" else ""
                     }
                 }
-                FilterChipPill(
-                    label = "${tab.label}$countSuffix",
-                    selected = tab == activeTab,
-                    compact = true,
-                    onClick = { activeTab = tab },
-                    testTag = "airport_board_${airport.iata}_${tab.name.lowercase()}"
-                )
-            }
-        }
+                Triple(tab, "${tab.label}$countSuffix", "airport_board_${airport.iata}_${tab.name.lowercase()}")
+            },
+            selected = activeTab,
+            onSelect = { activeTab = it }
+        )
 
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = SurfaceContainerLow,
-            border = BorderStroke(1.dp, OutlineVariantBorder),
-            modifier = Modifier.animateContentSize()
-        ) {
+        Box(modifier = Modifier.animateContentSize()) {
             AnimatedContent(
                 targetState = activeTab,
                 transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
                 label = "airport_board_tab"
             ) { tab ->
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     when (tab) {
                         AirportBoardTab.NEARBY -> {
                             if (nearbyAircraft.isEmpty()) {
                                 Text(
-                                    text = "No live ADS-B traffic within 40 nm right now.",
+                                    text = "No live traffic within 40 nm.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = OnSurfaceVariantZinc
+                                    color = OnSurfaceVariantZinc,
+                                    modifier = Modifier.padding(vertical = 4.dp)
                                 )
                             } else {
-                                nearbyAircraft.take(5).forEach { ac ->
+                                nearbyAircraft.take(3).forEach { ac ->
                                     LiveAirportTrafficRow(ac = ac, preferences = preferences, onClick = { onSelectAircraft(ac) })
                                 }
                             }
@@ -724,7 +620,7 @@ private fun AirportOperationsBoard(
                             val arrivals = board?.arrivals.orEmpty()
                             when {
                                 arrivals.isNotEmpty() -> {
-                                    arrivals.take(6).forEach { flight ->
+                                    arrivals.take(3).forEach { flight ->
                                         AirportFlightRow(
                                             flight = flight,
                                             airportIcao = airport.icao,
@@ -734,20 +630,16 @@ private fun AirportOperationsBoard(
                                     }
                                 }
                                 liveInbound.isNotEmpty() -> {
-                                    Text(
-                                        text = "LIVE ADS-B INBOUND / APPROACH",
-                                        style = SkyTraceMonoStyles.MonoSmall,
-                                        color = OutlineSilver
-                                    )
-                                    liveInbound.take(5).forEach { ac ->
+                                    liveInbound.take(3).forEach { ac ->
                                         LiveAirportTrafficRow(ac = ac, preferences = preferences, onClick = { onSelectAircraft(ac) })
                                     }
                                 }
                                 else -> {
                                     Text(
-                                        text = board?.statusNote ?: "No recent arrivals or descending ADS-B traffic recorded nearby.",
+                                        text = board?.statusNote ?: "No recent arrivals or inbound traffic.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = OnSurfaceVariantZinc
+                                        color = OnSurfaceVariantZinc,
+                                        modifier = Modifier.padding(vertical = 4.dp)
                                     )
                                 }
                             }
@@ -757,7 +649,7 @@ private fun AirportOperationsBoard(
                             val departures = board?.departures.orEmpty()
                             when {
                                 departures.isNotEmpty() -> {
-                                    departures.take(6).forEach { flight ->
+                                    departures.take(3).forEach { flight ->
                                         AirportFlightRow(
                                             flight = flight,
                                             airportIcao = airport.icao,
@@ -767,20 +659,16 @@ private fun AirportOperationsBoard(
                                     }
                                 }
                                 liveOutbound.isNotEmpty() -> {
-                                    Text(
-                                        text = "LIVE ADS-B CLIMBING / OUTBOUND",
-                                        style = SkyTraceMonoStyles.MonoSmall,
-                                        color = OutlineSilver
-                                    )
-                                    liveOutbound.take(5).forEach { ac ->
+                                    liveOutbound.take(3).forEach { ac ->
                                         LiveAirportTrafficRow(ac = ac, preferences = preferences, onClick = { onSelectAircraft(ac) })
                                     }
                                 }
                                 else -> {
                                     Text(
-                                        text = board?.statusNote ?: "No recent departures or climbing ADS-B traffic recorded nearby.",
+                                        text = board?.statusNote ?: "No recent departures or outbound traffic.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = OnSurfaceVariantZinc
+                                        color = OnSurfaceVariantZinc,
+                                        modifier = Modifier.padding(vertical = 4.dp)
                                     )
                                 }
                             }
@@ -801,6 +689,7 @@ private fun LiveAirportTrafficRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 6.dp),
@@ -888,7 +777,7 @@ private fun AirportFlightRow(
 }
 
 @Composable
-private fun NearbyAirportBentoCard(
+private fun NearbyAirportListRow(
     airport: Airport,
     distanceText: String,
     flightsCount: Int,
@@ -896,53 +785,47 @@ private fun NearbyAirportBentoCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier.testTag("airport_bento_${airport.iata}"),
-        shape = RoundedCornerShape(12.dp),
-        color = SurfaceContainer,
-        border = BorderStroke(1.dp, OutlineVariantBorder),
-        onClick = onClick
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .testTag("airport_bento_${airport.iata}")
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = airport.iata,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.titleMedium,
                     color = PrimaryWhite
                 )
-                if (metarCategory != null) {
-                    FlightCategoryPill(metarCategory)
-                } else {
-                    Text(
-                        text = distanceText,
-                        style = SkyTraceMonoStyles.MonoSmall,
-                        color = OutlineSilver
-                    )
-                }
-            }
-            Column {
                 Text(
                     text = airport.city,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = PrimaryWhite,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "$distanceText · $flightsCount flights",
-                    style = SkyTraceMonoStyles.MonoSmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = OnSurfaceVariantZinc,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            Text(
+                text = "$distanceText · $flightsCount",
+                style = SkyTraceMonoStyles.MonoSmall,
+                color = OutlineSilver,
+                maxLines = 1
+            )
         }
+        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
     }
 }

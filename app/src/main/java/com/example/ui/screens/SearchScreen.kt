@@ -1,19 +1,8 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,26 +13,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Flight
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.LocalAirport
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,12 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,11 +46,10 @@ import com.example.domain.model.Airport
 import com.example.domain.model.RecentSearchItem
 import com.example.domain.model.UnitFormatters
 import com.example.domain.model.UserPreferences
-import com.example.ui.components.FilterChipPill
 import com.example.ui.components.LiveSignalDot
+import com.example.ui.components.MinimalTabStrip
 import com.example.ui.components.SkyTraceSearchField
 import com.example.ui.map.LatLon
-import com.example.ui.map.drawPlaneMarker
 import com.example.ui.theme.BackgroundObsidian
 import com.example.ui.theme.OnSurfaceVariantZinc
 import com.example.ui.theme.OutlineSilver
@@ -79,16 +58,12 @@ import com.example.ui.theme.PrimaryWhite
 import com.example.ui.theme.SignalOrange
 import com.example.ui.theme.SkyTraceMonoStyles
 import com.example.ui.theme.SurfaceContainer
-import com.example.ui.theme.SurfaceContainerHigh
-import com.example.ui.theme.SurfaceContainerHighest
-import com.example.ui.theme.SurfaceContainerLow
 
 private enum class SearchCategoryFilter(val label: String) {
     ALL("All"),
     FLIGHTS("Flights"),
-    AIRCRAFT("Aircraft"),
     AIRPORTS("Airports"),
-    EMERGENCY("Alerts 7xxx")
+    EMERGENCY("Alerts")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -164,7 +139,6 @@ fun SearchScreen(
 
     val matchingAirports = remember(airports, q, activeFilter) {
         if (activeFilter == SearchCategoryFilter.FLIGHTS ||
-            activeFilter == SearchCategoryFilter.AIRCRAFT ||
             activeFilter == SearchCategoryFilter.EMERGENCY
         ) {
             emptyList()
@@ -198,25 +172,18 @@ fun SearchScreen(
             .fillMaxSize()
             .background(BackgroundObsidian)
     ) {
-        // HEADER & SEARCH INPUT
+        // COMPACT HEADER & SEARCH INPUT
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(SurfaceContainerLow)
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = "Search",
-                style = MaterialTheme.typography.headlineLarge,
-                color = PrimaryWhite
-            )
-
             SkyTraceSearchField(
                 value = query,
                 onValueChange = onQueryChange,
-                placeholder = "Search callsign, reg, type, FL350, or airport…",
+                placeholder = "Search callsign, reg, or airport",
                 activeBorder = true,
                 onSubmit = { onRecordSearch(query) },
                 trailingContent = {
@@ -237,30 +204,20 @@ fun SearchScreen(
                 modifier = Modifier.testTag("search_screen_input")
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SearchCategoryFilter.entries.forEach { category ->
-                    FilterChipPill(
-                        label = category.label,
-                        selected = category == activeFilter,
-                        onClick = { activeFilter = category },
-                        testTag = "search_filter_${category.name.lowercase()}"
-                    )
-                }
-            }
+            MinimalTabStrip(
+                tabs = SearchCategoryFilter.entries.map { Triple(it, it.label, "search_filter_${it.name.lowercase()}") },
+                selected = activeFilter,
+                onSelect = { activeFilter = it }
+            )
         }
-        HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // OVERHEAD NOW card
+            // SIGNATURE OVERHEAD NOW RADAR CARD
             if (closestOverhead != null && q.isEmpty() && activeFilter != SearchCategoryFilter.AIRPORTS && activeFilter != SearchCategoryFilter.EMERGENCY) {
                 item(key = "overhead_now") {
                     val distNm = UnitFormatters.distanceNauticalMiles(
@@ -270,173 +227,91 @@ fun SearchScreen(
                         closestOverhead.longitude
                     )
                     val meta = aircraftMetadataMap[closestOverhead.icao24.lowercase()]
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "OVERHEAD NOW",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = OutlineSilver
-                            )
-                            Text(
-                                text = "${UnitFormatters.formatDistance(distNm, preferences.distanceUnit)} away",
-                                style = SkyTraceMonoStyles.MonoSmall,
-                                color = OnSurfaceVariantZinc
-                            )
-                        }
+                    val sub = listOfNotNull(
+                        meta?.typeCode ?: meta?.modelName,
+                        meta?.operatorName ?: closestOverhead.originCountry
+                    ).joinToString(" · ")
 
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("overhead_flight_card"),
-                            shape = RoundedCornerShape(16.dp),
-                            color = SurfaceContainer,
-                            border = BorderStroke(1.dp, OutlineVariantBorder),
-                            onClick = { onSelectAircraft(closestOverhead) }
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("overhead_flight_card"),
+                        shape = RoundedCornerShape(14.dp),
+                        color = SurfaceContainer,
+                        border = BorderStroke(0.8.dp, SignalOrange.copy(alpha = 0.45f)),
+                        onClick = { onSelectAircraft(closestOverhead) }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    Column {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            LiveSignalDot(isLive = true)
-                                            Text(
-                                                text = closestOverhead.displayCallsign,
-                                                style = MaterialTheme.typography.titleLarge,
-                                                color = PrimaryWhite
-                                            )
-                                        }
-                                        Text(
-                                            text = listOfNotNull(
-                                                meta?.modelName ?: meta?.typeCode,
-                                                meta?.registration,
-                                                closestOverhead.originCountry
-                                            ).joinToString(" · "),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = OnSurfaceVariantZinc
-                                        )
-                                    }
-                                    Text(
-                                        text = UnitFormatters.formatAltitude(
-                                            closestOverhead.effectiveAltitudeMeters,
-                                            preferences.altitudeUnit,
-                                            closestOverhead.onGround
-                                        ),
-                                        style = SkyTraceMonoStyles.MonoSmall,
-                                        color = PrimaryWhite
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    Column {
-                                        Text(
-                                            text = UnitFormatters.formatHeadingShort(closestOverhead.trueTrackDeg),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = PrimaryWhite
-                                        )
-                                        Text(
-                                            text = "Heading",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = OutlineSilver
-                                        )
-                                    }
-                                    val beaconPulseTransition = rememberInfiniteTransition(label = "overhead_arc")
-                                    val pulseRadiusFactor by beaconPulseTransition.animateFloat(
-                                        initialValue = 1.0f,
-                                        targetValue = 2.1f,
-                                        animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Restart),
-                                        label = "arc_pulse_r"
+                                    LiveSignalDot(isLive = true)
+                                    Text(
+                                        text = "OVERHEAD NOW",
+                                        style = SkyTraceMonoStyles.MonoSmall,
+                                        color = SignalOrange
                                     )
-                                    val pulseAlpha by beaconPulseTransition.animateFloat(
-                                        initialValue = 0.45f,
-                                        targetValue = 0f,
-                                        animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Restart),
-                                        label = "arc_pulse_a"
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(28.dp)
-                                            .drawWithCache {
-                                                val w = size.width
-                                                val h = size.height
-                                                val padX = 8.dp.toPx()
-                                                val baseY = h - 6.dp.toPx()
-                                                val dashEffect = PathEffect.dashPathEffect(
-                                                    floatArrayOf(3.dp.toPx(), 3.dp.toPx())
-                                                )
-                                                val fullPath = Path().apply {
-                                                    moveTo(padX, baseY)
-                                                    quadraticBezierTo(w / 2f, -4.dp.toPx(), w - padX, baseY)
-                                                }
-                                                val activePath = Path().apply {
-                                                    moveTo(padX, baseY)
-                                                    quadraticBezierTo(w * 0.30f, 4.dp.toPx(), w * 0.54f, 9.dp.toPx())
-                                                }
-                                                val fullStroke = Stroke(width = 1.5.dp.toPx(), pathEffect = dashEffect)
-                                                val activeStroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                                                val dotR = 3.dp.toPx()
-                                                val startCenter = Offset(padX, baseY)
-                                                val endCenter = Offset(w - padX, baseY)
-                                                val planeCenter = Offset(w * 0.54f, 9.dp.toPx())
-                                                val basePulseR = 7.dp.toPx()
-                                                onDrawBehind {
-                                                    drawPath(
-                                                        path = fullPath,
-                                                        color = SurfaceContainerHighest,
-                                                        style = fullStroke
-                                                    )
-                                                    drawPath(
-                                                        path = activePath,
-                                                        color = SignalOrange,
-                                                        style = activeStroke
-                                                    )
-                                                    drawCircle(SignalOrange, dotR, startCenter)
-                                                    drawCircle(SurfaceContainerHighest, dotR, endCenter)
-                                                    drawCircle(
-                                                        color = SignalOrange.copy(alpha = pulseAlpha),
-                                                        radius = basePulseR * pulseRadiusFactor,
-                                                        center = planeCenter
-                                                    )
-                                                    drawPlaneMarker(
-                                                        center = planeCenter,
-                                                        headingDeg = 88f,
-                                                        scale = 0.65f,
-                                                        color = SignalOrange,
-                                                        isSelected = false
-                                                    )
-                                                }
-                                            }
-                                    )
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            text = UnitFormatters.formatSpeed(closestOverhead.velocityMps, preferences.speedUnit),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = PrimaryWhite
-                                        )
-                                        Text(
-                                            text = "Ground speed",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = OutlineSilver
-                                        )
-                                    }
                                 }
+                                Text(
+                                    text = UnitFormatters.formatDistance(distNm, preferences.distanceUnit),
+                                    style = SkyTraceMonoStyles.MonoSmall,
+                                    color = OnSurfaceVariantZinc
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = closestOverhead.displayCallsign,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = PrimaryWhite,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = UnitFormatters.formatAltitude(
+                                        closestOverhead.effectiveAltitudeMeters,
+                                        preferences.altitudeUnit,
+                                        closestOverhead.onGround
+                                    ),
+                                    style = SkyTraceMonoStyles.MonoMedium,
+                                    color = PrimaryWhite
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = sub,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OnSurfaceVariantZinc,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 10.dp)
+                                )
+                                Text(
+                                    text = "${UnitFormatters.formatSpeed(closestOverhead.velocityMps, preferences.speedUnit)} · ${UnitFormatters.formatHeadingShort(closestOverhead.trueTrackDeg)}",
+                                    style = SkyTraceMonoStyles.MonoSmall,
+                                    color = OnSurfaceVariantZinc
+                                )
                             }
                         }
                     }
@@ -460,8 +335,9 @@ fun SearchScreen(
                             Text(
                                 text = "Clear",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = PrimaryWhite,
+                                color = OnSurfaceVariantZinc,
                                 modifier = Modifier
+                                    .minimumInteractiveComponentSize()
                                     .clickable(onClick = onClearRecentSearches)
                                     .padding(horizontal = 4.dp, vertical = 4.dp)
                                     .testTag("clear_recent_searches")
@@ -473,28 +349,18 @@ fun SearchScreen(
                         ) {
                             recentSearches.forEach { item ->
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = SurfaceContainer,
-                                    border = BorderStroke(1.dp, OutlineVariantBorder),
+                                    modifier = Modifier.minimumInteractiveComponentSize(),
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = BackgroundObsidian,
+                                    border = BorderStroke(0.5.dp, OutlineVariantBorder),
                                     onClick = { onQueryChange(item.query) }
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.History,
-                                            contentDescription = null,
-                                            tint = OutlineSilver,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = item.query,
-                                            style = SkyTraceMonoStyles.MonoSmall,
-                                            color = PrimaryWhite
-                                        )
-                                    }
+                                    Text(
+                                        text = item.query,
+                                        style = SkyTraceMonoStyles.MonoSmall,
+                                        color = PrimaryWhite,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
                                 }
                             }
                         }
@@ -502,10 +368,9 @@ fun SearchScreen(
                 }
             }
 
-            // LIVE FLIGHTS & AIRPORTS header
             item(key = "results_header") {
                 Text(
-                    text = "LIVE FLIGHTS & AIRPORTS",
+                    text = "RESULTS",
                     style = MaterialTheme.typography.labelMedium,
                     color = OutlineSilver
                 )
@@ -541,34 +406,24 @@ fun SearchScreen(
 
             if (matchingAircraft.isEmpty() && matchingAirports.isEmpty()) {
                 item(key = "empty_search") {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = SurfaceContainerLow,
-                        border = BorderStroke(1.dp, OutlineVariantBorder)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Flight,
-                                contentDescription = null,
-                                tint = OnSurfaceVariantZinc,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Text(
-                                text = "No matching flights or airports",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = PrimaryWhite
-                            )
-                            Text(
-                                text = "Try searching by callsign, registration, FL350, squawk, or IATA airport code.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = OnSurfaceVariantZinc
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Outlined.Flight,
+                            contentDescription = null,
+                            tint = OnSurfaceVariantZinc,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = "No results",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = OnSurfaceVariantZinc
+                        )
                     }
                 }
             }
@@ -585,77 +440,55 @@ private fun SearchFlightRow(
     modifier: Modifier = Modifier
 ) {
     val subLine = listOfNotNull(
-        metadata?.typeCode ?: metadata?.modelName,
-        metadata?.registration,
-        aircraft.originCountry,
+        metadata?.typeCode ?: aircraft.originCountry,
         UnitFormatters.formatSpeed(aircraft.velocityMps, preferences.speedUnit)
     ).joinToString(" · ")
 
-    Surface(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("search_flight_row_${aircraft.icao24}"),
-        shape = RoundedCornerShape(12.dp),
-        color = SurfaceContainer,
-        border = BorderStroke(1.dp, if (aircraft.isEmergencySquawk) SignalOrange else OutlineVariantBorder),
-        onClick = onClick
+            .clickable(onClick = onClick)
+            .testTag("search_flight_row_${aircraft.icao24}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(SurfaceContainerHigh, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Flight,
-                        contentDescription = null,
-                        tint = if (aircraft.isEmergencySquawk) SignalOrange else PrimaryWhite,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = aircraft.displayCallsign,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = PrimaryWhite
-                        )
-                        Text(
-                            text = aircraft.icao24.uppercase(),
-                            style = SkyTraceMonoStyles.MonoSmall,
-                            color = OnSurfaceVariantZinc
-                        )
-                        if (aircraft.isEmergencySquawk) {
-                            Text(
-                                text = "SQ ${aircraft.squawk}",
-                                style = SkyTraceMonoStyles.MonoSmall,
-                                color = SignalOrange
-                            )
-                        }
-                    }
                     Text(
-                        text = subLine,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = OnSurfaceVariantZinc,
+                        text = aircraft.displayCallsign,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = PrimaryWhite,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (aircraft.isEmergencySquawk) {
+                        Text(
+                            text = "SQ ${aircraft.squawk}",
+                            style = SkyTraceMonoStyles.MonoSmall,
+                            color = SignalOrange
+                        )
+                    }
                 }
+                Text(
+                    text = subLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OnSurfaceVariantZinc,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Text(
                 text = UnitFormatters.formatAltitude(
@@ -667,6 +500,7 @@ private fun SearchFlightRow(
                 color = PrimaryWhite
             )
         }
+        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
     }
 }
 
@@ -677,62 +511,46 @@ private fun SearchAirportRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("search_airport_row_${airport.iata}"),
-        shape = RoundedCornerShape(12.dp),
-        color = SurfaceContainer,
-        border = BorderStroke(1.dp, OutlineVariantBorder),
-        onClick = onClick
+            .clickable(onClick = onClick)
+            .testTag("search_airport_row_${airport.iata}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(SurfaceContainerHigh, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.LocalAirport,
-                        contentDescription = null,
-                        tint = PrimaryWhite,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Column {
-                    Text(
-                        text = "${airport.iata} · ${airport.name}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = PrimaryWhite,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${airport.city}, ${airport.country}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = OnSurfaceVariantZinc,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    text = "${airport.iata} · ${airport.city}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = PrimaryWhite,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = airport.country,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OnSurfaceVariantZinc,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Text(
-                text = "$nearbyFlights flights",
+                text = "$nearbyFlights live",
                 style = SkyTraceMonoStyles.MonoSmall,
                 color = OnSurfaceVariantZinc
             )
         }
+        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
     }
 }

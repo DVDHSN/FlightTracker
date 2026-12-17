@@ -36,10 +36,10 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CenterFocusStrong
-import androidx.compose.material.icons.outlined.FlightTakeoff
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.SignalWifiOff
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -64,7 +64,6 @@ import com.example.domain.model.SavedAircraftItem
 import com.example.domain.model.TrackPoint
 import com.example.domain.model.UnitFormatters
 import com.example.domain.model.UserPreferences
-import com.example.ui.components.FreshnessTag
 import com.example.ui.components.LiveSignalDot
 import com.example.ui.components.PrimaryActionButton
 import com.example.ui.components.SecondaryActionButton
@@ -79,7 +78,6 @@ import com.example.ui.theme.SkyTraceMonoStyles
 import com.example.ui.theme.SurfaceContainer
 import com.example.ui.theme.SurfaceContainerHigh
 import com.example.ui.theme.SurfaceContainerHighest
-import com.example.ui.theme.SurfaceContainerLow
 
 @Composable
 fun AircraftDetailsScreen(
@@ -131,7 +129,7 @@ fun AircraftDetailsScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(220.dp)
+                .height(148.dp)
                 .background(BackgroundObsidian)
         ) {
             MapLibreMiniMap(
@@ -149,20 +147,19 @@ fun AircraftDetailsScreen(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Floating collapse button
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 Surface(
                     modifier = Modifier
                         .size(48.dp)
                         .testTag("aircraft_details_collapse_button"),
                     shape = CircleShape,
-                    color = SurfaceContainer.copy(alpha = 0.92f),
-                    border = BorderStroke(1.dp, OutlineVariantBorder),
+                    color = SurfaceContainer.copy(alpha = 0.9f),
+                    border = BorderStroke(0.5.dp, OutlineVariantBorder),
                     onClick = onCollapse
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -182,15 +179,14 @@ fun AircraftDetailsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            color = SurfaceContainer,
-            border = BorderStroke(1.dp, OutlineVariantBorder)
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            color = SurfaceContainer
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(
@@ -200,7 +196,7 @@ fun AircraftDetailsScreen(
                         .animateContentSize(
                             animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
                         ),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // Sheet handle
                     Box(
@@ -209,8 +205,8 @@ fun AircraftDetailsScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(40.dp)
-                                .height(4.dp)
+                                .width(36.dp)
+                                .height(3.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(SurfaceContainerHighest)
                         )
@@ -224,7 +220,7 @@ fun AircraftDetailsScreen(
                     ) {
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -234,56 +230,47 @@ fun AircraftDetailsScreen(
                                 LiveSignalDot(isLive = freshness == DataFreshness.LIVE)
                                 Text(
                                     text = displayCallsign,
-                                    style = MaterialTheme.typography.displaySmall,
+                                    style = MaterialTheme.typography.headlineLarge,
                                     color = PrimaryWhite,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                if (freshness != null) {
-                                    FreshnessTag(freshness = freshness)
-                                } else {
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = SurfaceContainerHigh,
-                                        border = BorderStroke(1.dp, OutlineVariantBorder)
-                                    ) {
-                                        Text(
-                                            text = "OUT OF RANGE",
-                                            style = SkyTraceMonoStyles.MonoSmall,
-                                            color = OnSurfaceVariantZinc,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
+                                Text(
+                                    text = when (freshness) {
+                                        DataFreshness.LIVE -> "LIVE"
+                                        DataFreshness.DELAYED -> "DELAYED"
+                                        DataFreshness.STALE -> "STALE"
+                                        DataFreshness.CACHED -> "CACHED"
+                                        null -> "OFFLINE"
+                                    },
+                                    style = SkyTraceMonoStyles.MonoSmall,
+                                    color = if (freshness == DataFreshness.LIVE) SignalOrange else OnSurfaceVariantZinc
+                                )
                             }
 
                             val subtitleParts = listOfNotNull(
-                                metadata?.modelName ?: metadata?.typeCode,
+                                metadata?.typeCode ?: metadata?.modelName,
+                                metadata?.registration,
                                 metadata?.operatorName
                                     ?: aircraft?.originCountry
                                     ?: savedItem?.originCountry
-                                    ?: recentItem?.subtitle?.takeIf { it.isNotBlank() }
                             )
-                            Text(
-                                text = if (subtitleParts.isNotEmpty()) {
-                                    subtitleParts.joinToString(" · ")
-                                } else {
-                                    "ADS-B Airframe Record"
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = PrimaryWhite,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = listOfNotNull(
-                                    metadata?.registration,
-                                    "ICAO24 ${icao24.uppercase()}",
-                                    aircraft?.squawk?.let { "Squawk $it" }
-                                ).joinToString(" · "),
-                                style = SkyTraceMonoStyles.MonoSmall,
-                                color = OnSurfaceVariantZinc
-                            )
+                            if (subtitleParts.isNotEmpty()) {
+                                Text(
+                                    text = subtitleParts.joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OnSurfaceVariantZinc,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (aircraft?.squawk != null) {
+                                Text(
+                                    text = "SQ ${aircraft.squawk}",
+                                    style = SkyTraceMonoStyles.MonoSmall,
+                                    color = if (aircraft.isEmergencySquawk) SignalOrange else OutlineSilver
+                                )
+                            }
                         }
 
                         if (aircraft != null || isSaved) {
@@ -293,7 +280,7 @@ fun AircraftDetailsScreen(
                                     .testTag("aircraft_details_bookmark_button"),
                                 shape = CircleShape,
                                 color = SurfaceContainerHigh,
-                                border = BorderStroke(1.dp, bookmarkBorderColor),
+                                border = BorderStroke(0.5.dp, bookmarkBorderColor),
                                 onClick = {
                                     if (aircraft != null) {
                                         onToggleSave(aircraft)
@@ -307,7 +294,7 @@ fun AircraftDetailsScreen(
                                         imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                                         contentDescription = if (isSaved) "Remove saved aircraft" else "Save aircraft",
                                         tint = PrimaryWhite,
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -320,21 +307,14 @@ fun AircraftDetailsScreen(
                         enter = fadeIn(tween(150)) + expandVertically(tween(180)),
                         exit = fadeOut(tween(150)) + shrinkVertically(tween(180))
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            LinearProgressIndicator(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(2.dp)
-                                    .clip(RoundedCornerShape(999.dp)),
-                                color = SignalOrange,
-                                trackColor = SurfaceContainerHighest
-                            )
-                            Text(
-                                text = "Syncing airframe registry & flight path…",
-                                style = SkyTraceMonoStyles.MonoSmall,
-                                color = OutlineSilver
-                            )
-                        }
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp)
+                                .clip(RoundedCornerShape(999.dp)),
+                            color = SignalOrange,
+                            trackColor = SurfaceContainerHighest
+                        )
                     }
 
                     // Real Planespotters Aircraft Photo (when available)
@@ -343,231 +323,180 @@ fun AircraftDetailsScreen(
                         enter = fadeIn(tween(240)) + expandVertically(tween(240)),
                         exit = fadeOut(tween(160)) + shrinkVertically(tween(160))
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = BackgroundObsidian,
-                            border = BorderStroke(1.dp, OutlineVariantBorder)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(136.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(BackgroundObsidian)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(148.dp)
-                            ) {
-                                AsyncImage(
-                                    model = metadata?.photoUrl,
-                                    contentDescription = "$displayCallsign aircraft photo",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
+                            AsyncImage(
+                                model = metadata?.photoUrl,
+                                contentDescription = "$displayCallsign aircraft photo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            metadata?.photoCredit?.let { credit ->
+                                Text(
+                                    text = "© $credit",
+                                    style = SkyTraceMonoStyles.MonoSmall,
+                                    color = PrimaryWhite,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(8.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(BackgroundObsidian.copy(alpha = 0.72f))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
-                                metadata?.photoCredit?.let { credit ->
-                                    Surface(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .padding(8.dp),
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = BackgroundObsidian.copy(alpha = 0.78f)
-                                    ) {
-                                        Text(
-                                            text = "Photo · $credit",
-                                            style = SkyTraceMonoStyles.MonoSmall,
-                                            color = OnSurfaceVariantZinc,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
 
                     if (aircraft == null) {
-                        // Offline / Out-of-range cached summary
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = SurfaceContainerLow,
-                            border = BorderStroke(1.dp, OutlineVariantBorder)
+                        // Offline notice (clean, compact)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.SignalWifiOff,
-                                    contentDescription = null,
-                                    tint = SignalOrange,
-                                    modifier = Modifier
-                                        .padding(top = 2.dp)
-                                        .size(20.dp)
-                                )
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = "No active ADS-B signal in current feed",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = PrimaryWhite
-                                    )
-                                    Text(
-                                        text = if (trackPoints.isNotEmpty()) {
-                                            "Showing cached airframe registry and ${trackPoints.size} recorded track points. Signal resumes automatically once the aircraft enters coverage."
-                                        } else {
-                                            "This aircraft is currently outside live receiver coverage or parked with its transponder off. Airframe details and flight history remain accessible."
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = OnSurfaceVariantZinc
-                                    )
-                                }
-                            }
+                            Icon(
+                                imageVector = Icons.Outlined.SignalWifiOff,
+                                contentDescription = null,
+                                tint = SignalOrange,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = if (trackPoints.isNotEmpty()) {
+                                    "Signal paused · ${trackPoints.size} cached track points"
+                                } else {
+                                    "Outside live ADS-B coverage"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OnSurfaceVariantZinc
+                            )
                         }
 
-                        // Cached Airframe Facts Grid
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                DetailMetricCard(
-                                    label = "REGISTRATION",
-                                    value = metadata?.registration ?: "—",
-                                    large = false,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                DetailMetricCard(
-                                    label = "AIRFRAME TYPE",
-                                    value = metadata?.typeCode ?: metadata?.modelName ?: "—",
-                                    large = false,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                DetailMetricCard(
-                                    label = "OPERATOR",
-                                    value = metadata?.operatorName ?: savedItem?.originCountry ?: "—",
-                                    large = false,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                DetailMetricCard(
-                                    label = "TRAIL SAMPLES",
-                                    value = if (trackPoints.isEmpty()) "None" else "${trackPoints.size} pts",
-                                    large = false,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
+                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            DetailMetricCell(
+                                label = "REGISTRATION",
+                                value = metadata?.registration ?: "—",
+                                large = false,
+                                modifier = Modifier.weight(1f)
+                            )
+                            DetailMetricCell(
+                                label = "TYPE",
+                                value = metadata?.typeCode ?: metadata?.modelName ?: "—",
+                                large = false,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            DetailMetricCell(
+                                label = "OPERATOR",
+                                value = metadata?.operatorName ?: savedItem?.originCountry ?: "—",
+                                large = false,
+                                modifier = Modifier.weight(1f)
+                            )
+                            DetailMetricCell(
+                                label = "TRAIL",
+                                value = if (trackPoints.isEmpty()) "None" else "${trackPoints.size} pts",
+                                large = false,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     } else {
-                        // Position & Status Strip
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = SurfaceContainerLow,
-                            border = BorderStroke(1.dp, OutlineVariantBorder)
+                        // Coordinates hairline row
+                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.FlightTakeoff,
-                                        contentDescription = null,
-                                        tint = SignalOrange,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Column {
-                                        Text(
-                                            text = UnitFormatters.formatCoordinates(aircraft.latitude, aircraft.longitude),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = PrimaryWhite
-                                        )
-                                        Text(
-                                            text = metadata?.manufacturer?.let { "$it airframe" }
-                                                ?: "Live ADS-B transponder coordinates",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = OnSurfaceVariantZinc,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = if (aircraft.onGround) "Ground" else "En route",
-                                    style = SkyTraceMonoStyles.MonoSmall,
-                                    color = OnSurfaceVariantZinc
-                                )
-                            }
+                            Text(
+                                text = UnitFormatters.formatCoordinates(aircraft.latitude, aircraft.longitude),
+                                style = SkyTraceMonoStyles.MonoMedium,
+                                color = PrimaryWhite
+                            )
+                            Text(
+                                text = if (aircraft.onGround) "GROUND" else "EN ROUTE",
+                                style = SkyTraceMonoStyles.MonoSmall,
+                                color = if (aircraft.onGround) OnSurfaceVariantZinc else SignalOrange
+                            )
                         }
+                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
 
-                        // Clean 2-Col Telemetry Grid
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                DetailMetricCard(
-                                    label = "ALTITUDE",
-                                    value = UnitFormatters.formatAltitude(
-                                        aircraft.effectiveAltitudeMeters,
-                                        preferences.altitudeUnit,
-                                        aircraft.onGround
-                                    ),
-                                    large = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                DetailMetricCard(
-                                    label = "SPEED",
-                                    value = UnitFormatters.formatSpeed(aircraft.velocityMps, preferences.speedUnit),
-                                    large = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                DetailMetricCard(
-                                    label = "HEADING",
-                                    value = UnitFormatters.formatHeading(aircraft.trueTrackDeg),
-                                    large = false,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                DetailMetricCard(
-                                    label = "CLIMB / DESCENT",
-                                    value = UnitFormatters.formatVerticalRate(aircraft.verticalRateMps, preferences.altitudeUnit),
-                                    large = false,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                DetailMetricCard(
-                                    label = "REGISTRATION",
-                                    value = metadata?.registration ?: (aircraft.squawk ?: "—"),
-                                    large = false,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                DetailMetricCard(
-                                    label = "UPDATED",
-                                    value = if (aircraft.isFromCache) "Cached" else UnitFormatters.formatRelativeTime(aircraft.ageSeconds()),
-                                    large = false,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
+                        // Borderless Tabular 2-Col Telemetry Grid
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            DetailMetricCell(
+                                label = "ALTITUDE",
+                                value = UnitFormatters.formatAltitude(
+                                    aircraft.effectiveAltitudeMeters,
+                                    preferences.altitudeUnit,
+                                    aircraft.onGround
+                                ),
+                                large = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            DetailMetricCell(
+                                label = "SPEED",
+                                value = UnitFormatters.formatSpeed(aircraft.velocityMps, preferences.speedUnit),
+                                large = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            DetailMetricCell(
+                                label = "HEADING",
+                                value = UnitFormatters.formatHeading(aircraft.trueTrackDeg),
+                                large = false,
+                                modifier = Modifier.weight(1f)
+                            )
+                            DetailMetricCell(
+                                label = "V/S",
+                                value = UnitFormatters.formatVerticalRate(aircraft.verticalRateMps, preferences.altitudeUnit),
+                                large = false,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            DetailMetricCell(
+                                label = "REG / SQ",
+                                value = metadata?.registration ?: (aircraft.squawk ?: "—"),
+                                large = false,
+                                modifier = Modifier.weight(1f)
+                            )
+                            DetailMetricCell(
+                                label = "UPDATED",
+                                value = if (aircraft.isFromCache) "Cached" else UnitFormatters.formatRelativeTime(aircraft.ageSeconds()),
+                                large = false,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Bottom Action Row
                 Row(
@@ -585,7 +514,7 @@ fun AircraftDetailsScreen(
                         )
                     } else {
                         SecondaryActionButton(
-                            text = "Back to Map",
+                            text = "Back",
                             leadingIcon = Icons.Outlined.Radar,
                             onClick = onCollapse,
                             testTag = "aircraft_missing_back",
@@ -606,32 +535,25 @@ fun AircraftDetailsScreen(
 }
 
 @Composable
-private fun DetailMetricCard(
+private fun DetailMetricCell(
     label: String,
     value: String,
     large: Boolean,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = SurfaceContainerLow,
-        border = BorderStroke(1.dp, OutlineVariantBorder)
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = OutlineSilver
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = value,
-                style = if (large) SkyTraceMonoStyles.MonoLarge else SkyTraceMonoStyles.MonoMedium,
-                color = PrimaryWhite,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+    Column(modifier = modifier.padding(vertical = 2.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = OutlineSilver
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = if (large) SkyTraceMonoStyles.MonoLarge else SkyTraceMonoStyles.MonoMedium,
+            color = PrimaryWhite,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
