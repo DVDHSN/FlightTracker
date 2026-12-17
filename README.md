@@ -10,8 +10,9 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square)](https://developer.android.com/compose)
 [![MapLibre](https://img.shields.io/badge/Maps-MapLibre-295DAD?style=flat-square)](https://maplibre.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
 
-[Download](#download) · [Features](#features) · [Screenshots](#screenshots) · [Getting Started](#getting-started) · [Usage](#usage) · [Architecture](#architecture) · [Data Sources &amp; Limitations](#data-sources--limitations)
+[Download](#download) · [Features](#features) · [Screenshots](#screenshots) · [Getting Started](#getting-started) · [Usage](#usage) · [Architecture](#architecture) · [Data Sources &amp; Limitations](#data-sources--limitations) · [Privacy Policy](PRIVACY.md) · [License](#license)
 
 </div>
 
@@ -423,11 +424,11 @@ app/src/main/java/com/example/
 - **Public API limits.** OpenSky's anonymous API is rate-limited. During a `429` cooldown, FlightTracker displays cached aircraft marked `CACHED`; data can be up to 30 minutes old until the feed recovers.
 - **Data availability.** Airport arrivals/departures and recent route legs depend on OpenSky coverage and may show "Route unavailable" or an empty state. Missing photos or metadata fall back to the ICAO24 hex or country.
 - **Alert permissions.** On Android 13 and newer, enabling Overhead Watch prompts for notification permission. Location access is optional and is used only on-device for recentering, nearest-hub sorting, `Overhead Now`, and `Overhead Watch`.
-- **Privacy.** FlightTracker has no account system, advertising, analytics, or telemetry SDK. Saved data and preferences remain on-device, and network requests go directly to the public providers listed above. Aircraft photos remain the property of their photographers and are displayed with attribution.
+- **Privacy.** FlightTracker has no account system, advertising, analytics, or telemetry SDK. Saved data and preferences remain on-device, and network requests go directly to the public providers listed above. See the [Privacy Policy](PRIVACY.md) for full details. Aircraft photos remain the property of their photographers and are displayed with attribution.
 
 ### License
 
-This repository does not currently include a license file. Third-party names, data, and imagery belong to their respective owners.
+FlightTracker is released under the [MIT License](LICENSE). Third-party names, data, and imagery belong to their respective owners.
 
 ---
 
