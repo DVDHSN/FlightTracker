@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.model.AltitudeUnit
 import com.example.domain.model.DistanceUnit
 import com.example.domain.model.SpeedUnit
+import com.example.domain.model.ThemeMode
 import com.example.domain.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -37,6 +38,7 @@ class PreferencesRepository(private val context: Context) {
         val SQUAWK_ALERTS = booleanPreferencesKey("squawk_alerts_enabled")
         val SAVED_TAKEOFF_ALERTS = booleanPreferencesKey("saved_takeoff_alerts_enabled")
         val AIRCRAFT_CLUSTERING = booleanPreferencesKey("aircraft_clustering_enabled")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -64,7 +66,10 @@ class PreferencesRepository(private val context: Context) {
             overheadWatchRadiusNm = prefs[Keys.OVERHEAD_RADIUS_NM] ?: 25,
             squawkAlertsEnabled = prefs[Keys.SQUAWK_ALERTS] ?: true,
             savedTakeoffAlertsEnabled = prefs[Keys.SAVED_TAKEOFF_ALERTS] ?: true,
-            aircraftClusteringEnabled = prefs[Keys.AIRCRAFT_CLUSTERING] ?: true
+            aircraftClusteringEnabled = prefs[Keys.AIRCRAFT_CLUSTERING] ?: true,
+            themeMode = runCatching {
+                ThemeMode.valueOf(prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name)
+            }.getOrDefault(ThemeMode.SYSTEM)
         )
     }
 
@@ -138,5 +143,9 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setAircraftClusteringEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AIRCRAFT_CLUSTERING] = enabled }
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 }

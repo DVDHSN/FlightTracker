@@ -72,16 +72,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.DataFreshness
-import com.example.ui.theme.BackgroundObsidian
-import com.example.ui.theme.OnPrimaryObsidian
-import com.example.ui.theme.OnSurfaceVariantZinc
-import com.example.ui.theme.OutlineSilver
-import com.example.ui.theme.OutlineVariantBorder
-import com.example.ui.theme.PrimaryWhite
-import com.example.ui.theme.SignalOrange
 import com.example.ui.theme.SkyTraceMonoStyles
-import com.example.ui.theme.SurfaceContainer
-import com.example.ui.theme.SurfaceContainerHigh
 
 enum class TopLevelTab(
     val route: String,
@@ -106,9 +97,9 @@ fun SkyTraceBottomNavBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(BackgroundObsidian)
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -119,7 +110,7 @@ fun SkyTraceBottomNavBar(
             TopLevelTab.entries.forEach { tab ->
                 val selected = tab == currentTab
                 val contentColor by animateColorAsState(
-                    targetValue = if (selected) PrimaryWhite else OutlineSilver,
+                    targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                     animationSpec = tween(160),
                     label = "nav_color"
                 )
@@ -149,7 +140,7 @@ fun SkyTraceBottomNavBar(
                             .height(2.dp)
                             .graphicsLayer { alpha = indicatorAlpha }
                             .clip(RoundedCornerShape(999.dp))
-                            .background(SignalOrange)
+                            .background(MaterialTheme.colorScheme.secondary)
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Icon(
@@ -183,19 +174,27 @@ fun SkyTraceSearchField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     activeBorder: Boolean = false,
-    containerColor: Color = SurfaceContainer,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     onSubmit: () -> Unit = {},
     trailingContent: (@Composable RowScope.() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val borderColor by animateColorAsState(
-        targetValue = if (activeBorder || isFocused || value.isNotEmpty()) OutlineSilver else OutlineVariantBorder,
+        targetValue = if (activeBorder || isFocused || value.isNotEmpty()) {
+            MaterialTheme.colorScheme.outline
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        },
         animationSpec = tween(180),
         label = "search_border"
     )
     val iconTint by animateColorAsState(
-        targetValue = if (activeBorder || isFocused) PrimaryWhite else OnSurfaceVariantZinc,
+        targetValue = if (activeBorder || isFocused) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
         animationSpec = tween(180),
         label = "search_icon"
     )
@@ -229,7 +228,7 @@ fun SkyTraceSearchField(
                     Text(
                         text = placeholder,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = OnSurfaceVariantZinc,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -238,8 +237,8 @@ fun SkyTraceSearchField(
                     value = value,
                     onValueChange = onValueChange,
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = PrimaryWhite),
-                    cursorBrush = SolidColor(PrimaryWhite),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.primary),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
                     modifier = Modifier
@@ -261,7 +260,7 @@ fun FilterChipPill(
     onClick: () -> Unit,
     testTag: String,
     compact: Boolean = false,
-    containerColor: Color = SurfaceContainer,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -272,17 +271,17 @@ fun FilterChipPill(
         label = "chip_press"
     )
     val bgColor by animateColorAsState(
-        targetValue = if (selected) PrimaryWhite else containerColor,
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else containerColor,
         animationSpec = tween(160),
         label = "chip_bg"
     )
     val textColor by animateColorAsState(
-        targetValue = if (selected) OnPrimaryObsidian else OnSurfaceVariantZinc,
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = tween(160),
         label = "chip_text"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (selected) PrimaryWhite else OutlineVariantBorder,
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
         animationSpec = tween(160),
         label = "chip_border"
     )
@@ -330,12 +329,12 @@ fun <T> MinimalTabStrip(
         tabs.forEach { (item, label, tag) ->
             val isSelected = item == selected
             val textColor by animateColorAsState(
-                targetValue = if (isSelected) PrimaryWhite else OnSurfaceVariantZinc,
+                targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 animationSpec = tween(160),
                 label = "min_tab_txt"
             )
             val indicatorColor by animateColorAsState(
-                targetValue = if (isSelected) SignalOrange else Color.Transparent,
+                targetValue = if (isSelected) MaterialTheme.colorScheme.secondary else Color.Transparent,
                 animationSpec = tween(180),
                 label = "min_tab_ind"
             )
@@ -375,6 +374,7 @@ fun LiveSignalDot(
     isLive: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val signalAccent = MaterialTheme.colorScheme.secondary
     if (isLive) {
         val transition = rememberInfiniteTransition(label = "live_pulse")
         val pulseScale by transition.animateFloat(
@@ -408,13 +408,13 @@ fun LiveSignalDot(
                         alpha = pulseAlpha
                     }
                     .clip(CircleShape)
-                    .background(SignalOrange)
+                    .background(signalAccent)
             )
             Box(
                 modifier = Modifier
                     .size(7.dp)
                     .clip(CircleShape)
-                    .background(SignalOrange)
+                    .background(signalAccent)
             )
         }
     } else {
@@ -422,7 +422,7 @@ fun LiveSignalDot(
             modifier = modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(OutlineVariantBorder)
+                .background(MaterialTheme.colorScheme.outlineVariant)
         )
     }
 }
@@ -433,15 +433,15 @@ fun FreshnessTag(
     modifier: Modifier = Modifier
 ) {
     val (label, color) = when (freshness) {
-        DataFreshness.LIVE -> "LIVE" to SignalOrange
-        DataFreshness.DELAYED -> "DELAYED" to OutlineSilver
-        DataFreshness.STALE -> "STALE" to OnSurfaceVariantZinc
-        DataFreshness.CACHED -> "CACHED" to OnSurfaceVariantZinc
+        DataFreshness.LIVE -> "LIVE" to MaterialTheme.colorScheme.secondary
+        DataFreshness.DELAYED -> "DELAYED" to MaterialTheme.colorScheme.outline
+        DataFreshness.STALE -> "STALE" to MaterialTheme.colorScheme.onSurfaceVariant
+        DataFreshness.CACHED -> "CACHED" to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Box(
         modifier = modifier
-            .border(1.dp, OutlineVariantBorder, RoundedCornerShape(4.dp))
-            .background(SurfaceContainerHigh, RoundedCornerShape(4.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(4.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
         Text(
@@ -480,7 +480,7 @@ fun PrimaryActionButton(
             }
             .testTag(testTag),
         shape = RoundedCornerShape(12.dp),
-        color = PrimaryWhite,
+        color = MaterialTheme.colorScheme.primary,
         interactionSource = interactionSource,
         onClick = onClick
     ) {
@@ -493,7 +493,7 @@ fun PrimaryActionButton(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = OnPrimaryObsidian,
+                    tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -501,7 +501,7 @@ fun PrimaryActionButton(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
-                color = OnPrimaryObsidian,
+                color = MaterialTheme.colorScheme.onPrimary,
                 maxLines = 1
             )
             if (trailingIcon != null) {
@@ -509,7 +509,7 @@ fun PrimaryActionButton(
                 Icon(
                     imageVector = trailingIcon,
                     contentDescription = null,
-                    tint = OnPrimaryObsidian,
+                    tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -533,6 +533,7 @@ fun SecondaryActionButton(
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
         label = "secondary_btn_scale"
     )
+    val accent = MaterialTheme.colorScheme.secondary
 
     Surface(
         modifier = modifier
@@ -543,8 +544,8 @@ fun SecondaryActionButton(
             }
             .testTag(testTag),
         shape = RoundedCornerShape(12.dp),
-        color = if (isActive) SignalOrange.copy(alpha = 0.16f) else SurfaceContainerHigh,
-        border = BorderStroke(1.dp, if (isActive) SignalOrange else OutlineVariantBorder),
+        color = if (isActive) accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, if (isActive) accent else MaterialTheme.colorScheme.outlineVariant),
         interactionSource = interactionSource,
         onClick = onClick
     ) {
@@ -557,7 +558,7 @@ fun SecondaryActionButton(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = if (isActive) SignalOrange else PrimaryWhite,
+                    tint = if (isActive) accent else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -565,7 +566,7 @@ fun SecondaryActionButton(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (isActive) SignalOrange else PrimaryWhite,
+                color = if (isActive) accent else MaterialTheme.colorScheme.primary,
                 maxLines = 1
             )
         }

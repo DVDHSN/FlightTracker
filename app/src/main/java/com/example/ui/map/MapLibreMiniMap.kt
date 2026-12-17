@@ -15,10 +15,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.material3.MaterialTheme
 import com.example.domain.model.AircraftState
 import com.example.domain.model.Airport
 import com.example.domain.model.TrackPoint
-import com.example.ui.theme.BackgroundObsidian
+import com.example.ui.theme.LocalIsDarkTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
@@ -93,6 +94,7 @@ fun MapLibreMiniMap(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val density = LocalDensity.current
+    val isDarkTheme = LocalIsDarkTheme.current
 
     remember { MapLibre.getInstance(context.applicationContext) }
 
@@ -160,85 +162,99 @@ fun MapLibreMiniMap(
                 .zoom(zoom.toDouble())
                 .tilt(if (terrain3dEnabled) 40.0 else 0.0)
                 .build()
+        }
+    }
 
-            map.setStyle(Style.Builder().fromJson(OpenFreeMapStyle.STYLE_JSON)) { style ->
-                if (isDisposed) return@setStyle
-                style.addImage(MINI_IMG_FOCUS, SkyTraceSpriteCache.getPlaneBitmap(density.density, 0xFFFF4D2E.toInt(), selected = true))
-                style.addImage(MINI_IMG_SPEC_LOW, SkyTraceSpriteCache.getPlaneBitmap(density.density, 0xFF38BDF8.toInt(), selected = true))
-                style.addImage(MINI_IMG_SPEC_MID, SkyTraceSpriteCache.getPlaneBitmap(density.density, 0xFFA78BFA.toInt(), selected = true))
+    LaunchedEffect(mapRef, isDarkTheme) {
+        if (isDisposed) return@LaunchedEffect
+        val map = mapRef ?: return@LaunchedEffect
+        loadedStyle = null
+        val accentInt = if (isDarkTheme) 0xFFFF4D2E.toInt() else 0xFFE53E1A.toInt()
+        val accentHex = if (isDarkTheme) "#FF4D2E" else "#E53E1A"
+        val specLowInt = if (isDarkTheme) 0xFF38BDF8.toInt() else 0xFF0284C7.toInt()
+        val specMidInt = if (isDarkTheme) 0xFFA78BFA.toInt() else 0xFF7C3AED.toInt()
+        val primaryHex = if (isDarkTheme) "#FAFAFA" else "#0F172A"
+        val haloHex = if (isDarkTheme) "#09090B" else "#F4F6F8"
+        val contrastFillHex = if (isDarkTheme) "#09090B" else "#FFFFFF"
+        val ringHex = if (isDarkTheme) "#2A2A32" else "#94A3B8"
 
-                style.addSource(GeoJsonSource(MINI_SRC_RINGS))
-                style.addLayer(
-                    LineLayer(MINI_LYR_RINGS, MINI_SRC_RINGS).withProperties(
-                        PropertyFactory.lineColor("#2A2A32"),
-                        PropertyFactory.lineWidth(1.0f),
-                        PropertyFactory.lineDasharray(arrayOf(3f, 3f)),
-                        PropertyFactory.lineOpacity(0.85f)
-                    )
+        map.setStyle(Style.Builder().fromJson(OpenFreeMapStyle.styleJson(isDarkTheme))) { style ->
+            if (isDisposed) return@setStyle
+            style.addImage(MINI_IMG_FOCUS, SkyTraceSpriteCache.getPlaneBitmap(density.density, accentInt, selected = true))
+            style.addImage(MINI_IMG_SPEC_LOW, SkyTraceSpriteCache.getPlaneBitmap(density.density, specLowInt, selected = true))
+            style.addImage(MINI_IMG_SPEC_MID, SkyTraceSpriteCache.getPlaneBitmap(density.density, specMidInt, selected = true))
+
+            style.addSource(GeoJsonSource(MINI_SRC_RINGS))
+            style.addLayer(
+                LineLayer(MINI_LYR_RINGS, MINI_SRC_RINGS).withProperties(
+                    PropertyFactory.lineColor(ringHex),
+                    PropertyFactory.lineWidth(1.0f),
+                    PropertyFactory.lineDasharray(arrayOf(3f, 3f)),
+                    PropertyFactory.lineOpacity(if (isDarkTheme) 0.85f else 0.55f)
                 )
+            )
 
-                style.addSource(GeoJsonSource(MINI_SRC_AIRPORTS))
-                style.addLayer(
-                    CircleLayer(MINI_LYR_AIRPORTS, MINI_SRC_AIRPORTS).withProperties(
-                        PropertyFactory.circleRadius(4.2f),
-                        PropertyFactory.circleColor("#09090B"),
-                        PropertyFactory.circleStrokeColor("#FAFAFA"),
-                        PropertyFactory.circleStrokeWidth(1.4f)
-                    )
+            style.addSource(GeoJsonSource(MINI_SRC_AIRPORTS))
+            style.addLayer(
+                CircleLayer(MINI_LYR_AIRPORTS, MINI_SRC_AIRPORTS).withProperties(
+                    PropertyFactory.circleRadius(4.2f),
+                    PropertyFactory.circleColor(contrastFillHex),
+                    PropertyFactory.circleStrokeColor(primaryHex),
+                    PropertyFactory.circleStrokeWidth(1.4f)
                 )
+            )
 
-                style.addSource(GeoJsonSource(MINI_SRC_TRAIL))
-                style.addLayer(
-                    LineLayer(MINI_LYR_TRAIL, MINI_SRC_TRAIL).withProperties(
-                        PropertyFactory.lineColor("#FF4D2E"),
-                        PropertyFactory.lineWidth(2.0f),
-                        PropertyFactory.lineCap(Property.LINE_CAP_ROUND)
-                    )
+            style.addSource(GeoJsonSource(MINI_SRC_TRAIL))
+            style.addLayer(
+                LineLayer(MINI_LYR_TRAIL, MINI_SRC_TRAIL).withProperties(
+                    PropertyFactory.lineColor(accentHex),
+                    PropertyFactory.lineWidth(2.0f),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND)
                 )
+            )
 
-                style.addSource(GeoJsonSource(MINI_SRC_TRAIL_FWD))
-                style.addLayer(
-                    LineLayer(MINI_LYR_TRAIL_FWD, MINI_SRC_TRAIL_FWD).withProperties(
-                        PropertyFactory.lineColor("#FF4D2E"),
-                        PropertyFactory.lineWidth(1.3f),
-                        PropertyFactory.lineOpacity(0.55f),
-                        PropertyFactory.lineDasharray(arrayOf(3f, 3f))
-                    )
+            style.addSource(GeoJsonSource(MINI_SRC_TRAIL_FWD))
+            style.addLayer(
+                LineLayer(MINI_LYR_TRAIL_FWD, MINI_SRC_TRAIL_FWD).withProperties(
+                    PropertyFactory.lineColor(accentHex),
+                    PropertyFactory.lineWidth(1.3f),
+                    PropertyFactory.lineOpacity(0.55f),
+                    PropertyFactory.lineDasharray(arrayOf(3f, 3f))
                 )
+            )
 
-                style.addSource(GeoJsonSource(MINI_SRC_AIRCRAFT))
-                style.addLayer(
-                    CircleLayer(MINI_LYR_AIRCRAFT_DOTS, MINI_SRC_AIRCRAFT).withProperties(
-                        PropertyFactory.circleRadius(3.2f),
-                        PropertyFactory.circleColor(Expression.get("dotColor")),
-                        PropertyFactory.circleStrokeColor("#09090B"),
-                        PropertyFactory.circleStrokeWidth(1.0f)
-                    )
+            style.addSource(GeoJsonSource(MINI_SRC_AIRCRAFT))
+            style.addLayer(
+                CircleLayer(MINI_LYR_AIRCRAFT_DOTS, MINI_SRC_AIRCRAFT).withProperties(
+                    PropertyFactory.circleRadius(3.2f),
+                    PropertyFactory.circleColor(Expression.get("dotColor")),
+                    PropertyFactory.circleStrokeColor(contrastFillHex),
+                    PropertyFactory.circleStrokeWidth(1.0f)
                 )
+            )
 
-                style.addSource(GeoJsonSource(MINI_SRC_FOCUS))
-                style.addLayer(
-                    SymbolLayer(MINI_LYR_FOCUS, MINI_SRC_FOCUS).withProperties(
-                        PropertyFactory.iconImage(Expression.get("icon")),
-                        PropertyFactory.iconRotate(Expression.get("heading")),
-                        PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
-                        PropertyFactory.iconAllowOverlap(true),
-                        PropertyFactory.iconIgnorePlacement(true),
-                        PropertyFactory.iconSize(0.95f),
-                        PropertyFactory.textField(Expression.get("label")),
-                        PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
-                        PropertyFactory.textSize(10f),
-                        PropertyFactory.textOffset(arrayOf(1.4f, 0f)),
-                        PropertyFactory.textAnchor(Property.TEXT_ANCHOR_LEFT),
-                        PropertyFactory.textColor("#FAFAFA"),
-                        PropertyFactory.textHaloColor("#09090B"),
-                        PropertyFactory.textHaloWidth(1.6f),
-                        PropertyFactory.textAllowOverlap(true)
-                    )
+            style.addSource(GeoJsonSource(MINI_SRC_FOCUS))
+            style.addLayer(
+                SymbolLayer(MINI_LYR_FOCUS, MINI_SRC_FOCUS).withProperties(
+                    PropertyFactory.iconImage(Expression.get("icon")),
+                    PropertyFactory.iconRotate(Expression.get("heading")),
+                    PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.iconIgnorePlacement(true),
+                    PropertyFactory.iconSize(0.95f),
+                    PropertyFactory.textField(Expression.get("label")),
+                    PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+                    PropertyFactory.textSize(10f),
+                    PropertyFactory.textOffset(arrayOf(1.4f, 0f)),
+                    PropertyFactory.textAnchor(Property.TEXT_ANCHOR_LEFT),
+                    PropertyFactory.textColor(primaryHex),
+                    PropertyFactory.textHaloColor(haloHex),
+                    PropertyFactory.textHaloWidth(1.6f),
+                    PropertyFactory.textAllowOverlap(true)
                 )
-                if (!isDisposed) {
-                    loadedStyle = style
-                }
+            )
+            if (!isDisposed) {
+                loadedStyle = style
             }
         }
     }
@@ -282,12 +298,17 @@ fun MapLibreMiniMap(
         ringRadiusNm,
         showTrail,
         showLabel,
-        radarSpectrumEnabled
+        radarSpectrumEnabled,
+        isDarkTheme
     ) {
         if (isDisposed) return@LaunchedEffect
         val style = loadedStyle ?: return@LaunchedEffect
 
         val trailVisible = showTrail && (trailPoints.size >= 2 || focusAircraft?.trueTrackDeg != null)
+        val primaryDotHex = if (isDarkTheme) "#FAFAFA" else "#0F172A"
+        val accentDotHex = if (isDarkTheme) "#FF4D2E" else "#E53E1A"
+        val specMidHex = if (isDarkTheme) "#A78BFA" else "#7C3AED"
+        val specLowHex = if (isDarkTheme) "#38BDF8" else "#0284C7"
 
         val (ringsFc, apFc, dotsFc, focusFc, trailPastFc, trailFwdFc) = withContext(Dispatchers.Default) {
             val rFc = if (showRings) {
@@ -306,12 +327,12 @@ fun MapLibreMiniMap(
             val dotFeatures = nearbyAircraft.take(50).mapIndexed { idx, ac ->
                 val alt = ac.effectiveAltitudeMeters ?: 0.0
                 val dotColor = when {
-                    ac.isEmergencySquawk -> "#FF4D2E"
-                    radarSpectrumEnabled && alt > 8500 -> "#FAFAFA"
-                    radarSpectrumEnabled && alt > 3000 -> "#A78BFA"
-                    radarSpectrumEnabled -> "#38BDF8"
-                    idx == 0 && focusAircraft == null -> "#FF4D2E"
-                    else -> "#FAFAFA"
+                    ac.isEmergencySquawk -> accentDotHex
+                    radarSpectrumEnabled && alt > 8500 -> primaryDotHex
+                    radarSpectrumEnabled && alt > 3000 -> specMidHex
+                    radarSpectrumEnabled -> specLowHex
+                    idx == 0 && focusAircraft == null -> accentDotHex
+                    else -> primaryDotHex
                 }
                 Feature.fromGeometry(Point.fromLngLat(ac.longitude, ac.latitude)).apply {
                     addStringProperty("dotColor", dotColor)
@@ -417,6 +438,6 @@ fun MapLibreMiniMap(
 
     AndroidView(
         factory = { mapView },
-        modifier = modifier.background(BackgroundObsidian)
+        modifier = modifier.background(MaterialTheme.colorScheme.background)
     )
 }

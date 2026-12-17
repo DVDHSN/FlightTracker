@@ -10,9 +10,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.domain.model.ThemeMode
 import com.example.ui.SkyTraceApp
+import com.example.ui.SkyTraceViewModel
 import com.example.ui.theme.SkyTraceTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.maplibre.android.MapLibre
@@ -31,12 +36,35 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
         setContent {
+            val skyTraceViewModel: SkyTraceViewModel = viewModel()
             val isInPipMode by isInPipModeFlow.collectAsStateWithLifecycle()
-            SkyTraceTheme {
+            val preferences by skyTraceViewModel.preferences.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val isDarkTheme = when (preferences.themeMode) {
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+                ThemeMode.SYSTEM -> systemDark
+            }
+
+            DisposableEffect(isDarkTheme) {
+                val barStyle = if (isDarkTheme) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(
+                    statusBarStyle = barStyle,
+                    navigationBarStyle = barStyle
+                )
+                onDispose {}
+            }
+
+            SkyTraceTheme(darkTheme = isDarkTheme) {
                 SkyTraceApp(
                     isInPipMode = isInPipMode,
                     onEnterPip = ::enterRadarPip,
-                    onUpdateAutoPip = ::updateAutoPip
+                    onUpdateAutoPip = ::updateAutoPip,
+                    viewModel = skyTraceViewModel
                 )
             }
         }

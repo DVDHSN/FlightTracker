@@ -16,6 +16,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -60,20 +62,14 @@ import androidx.core.content.ContextCompat
 import com.example.domain.model.AltitudeUnit
 import com.example.domain.model.DistanceUnit
 import com.example.domain.model.SpeedUnit
+import com.example.domain.model.ThemeMode
 import com.example.domain.model.UserPreferences
-import com.example.ui.theme.BackgroundObsidian
-import com.example.ui.theme.OnPrimaryObsidian
-import com.example.ui.theme.OnSurfaceVariantZinc
-import com.example.ui.theme.OutlineSilver
-import com.example.ui.theme.OutlineVariantBorder
-import com.example.ui.theme.PrimaryWhite
 import com.example.ui.theme.SkyTraceMonoStyles
-import com.example.ui.theme.SurfaceContainer
-import com.example.ui.theme.SurfaceContainerHighest
 
 @Composable
 fun SettingsScreen(
     preferences: UserPreferences,
+    onSetThemeMode: (ThemeMode) -> Unit,
     onSetAltitudeUnit: (AltitudeUnit) -> Unit,
     onSetSpeedUnit: (SpeedUnit) -> Unit,
     onSetDistanceUnit: (DistanceUnit) -> Unit,
@@ -118,7 +114,7 @@ fun SettingsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BackgroundObsidian)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         Column(
             modifier = Modifier
@@ -129,16 +125,36 @@ fun SettingsScreen(
             Text(
                 text = "Settings",
                 style = MaterialTheme.typography.headlineMedium,
-                color = PrimaryWhite
+                color = MaterialTheme.colorScheme.primary
             )
         }
-        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
+            // APPEARANCE
+            item(key = "appearance_section") {
+                SettingsSectionBlock(title = "APPEARANCE") {
+                    Column {
+                        SegmentedUnitRow(
+                            label = "Theme",
+                            options = listOf(
+                                "System" to ThemeMode.SYSTEM,
+                                "Dark" to ThemeMode.DARK,
+                                "Light" to ThemeMode.LIGHT
+                            ),
+                            selected = preferences.themeMode,
+                            onSelect = onSetThemeMode,
+                            testTagPrefix = "theme_mode"
+                        )
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+
             // UNITS
             item(key = "units_section") {
                 SettingsSectionBlock(title = "UNITS") {
@@ -150,7 +166,7 @@ fun SettingsScreen(
                             onSelect = onSetAltitudeUnit,
                             testTagPrefix = "unit_altitude"
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                         SegmentedUnitRow(
                             label = "Speed",
                             options = listOf("kts" to SpeedUnit.KNOTS, "km/h" to SpeedUnit.KMH),
@@ -158,7 +174,7 @@ fun SettingsScreen(
                             onSelect = onSetSpeedUnit,
                             testTagPrefix = "unit_speed"
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                         SegmentedUnitRow(
                             label = "Distance",
                             options = listOf("nm" to DistanceUnit.NM, "km" to DistanceUnit.KM),
@@ -166,7 +182,7 @@ fun SettingsScreen(
                             onSelect = onSetDistanceUnit,
                             testTagPrefix = "unit_distance"
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
@@ -181,49 +197,49 @@ fun SettingsScreen(
                             onCheckedChange = onSetShowFlightLabels,
                             testTag = "toggle_flight_labels"
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                         SettingsSwitchItem(
                             title = "Distance Rings",
                             checked = preferences.showDistanceRings,
                             onCheckedChange = onSetShowDistanceRings,
                             testTag = "toggle_distance_rings"
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                         SettingsSwitchItem(
                             title = "Flight Trails",
                             checked = preferences.showFlightTrails,
                             onCheckedChange = onSetShowFlightTrails,
                             testTag = "toggle_flight_trails"
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                         SettingsSwitchItem(
                             title = "Radar Spectrum",
                             checked = preferences.radarSpectrumEnabled,
                             onCheckedChange = onSetRadarSpectrum,
                             testTag = "toggle_radar_spectrum"
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                         SettingsSwitchItem(
                             title = "3D Buildings",
                             checked = preferences.terrain3dEnabled,
                             onCheckedChange = onSetTerrain3d,
                             testTag = "toggle_terrain_3d"
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                         SettingsSwitchItem(
                             title = "Track-Up Mode",
                             checked = preferences.trackUpEnabled,
                             onCheckedChange = onSetTrackUp,
                             testTag = "toggle_track_up"
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                         SettingsSwitchItem(
                             title = "Aircraft Clustering",
                             checked = preferences.aircraftClusteringEnabled,
                             onCheckedChange = onSetClustering,
                             testTag = "toggle_aircraft_clustering"
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
@@ -244,7 +260,7 @@ fun SettingsScreen(
                             exit = fadeOut(tween(140)) + shrinkVertically()
                         ) {
                             Column {
-                                HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                                 Box(modifier = Modifier.padding(vertical = 4.dp)) {
                                     SegmentedUnitRow(
                                         label = "Radius",
@@ -260,14 +276,14 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                         SettingsSwitchItem(
                             title = "Emergency Squawks",
                             checked = preferences.squawkAlertsEnabled,
                             onCheckedChange = onSetSquawkAlerts,
                             testTag = "toggle_squawk_alerts"
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
@@ -287,7 +303,7 @@ fun SettingsScreen(
                             onSelect = onSetRefreshInterval,
                             testTagPrefix = "refresh_interval"
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
@@ -308,14 +324,14 @@ fun SettingsScreen(
                     Text(
                         text = "FLIGHTTRACKER // ADS-B",
                         style = SkyTraceMonoStyles.MonoSmall,
-                        color = OnSurfaceVariantZinc,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "v2.5",
                         style = SkyTraceMonoStyles.MonoSmall,
-                        color = OutlineSilver
+                        color = MaterialTheme.colorScheme.outline
                     )
                 }
             }
@@ -325,9 +341,9 @@ fun SettingsScreen(
     if (showPrivacyDialog) {
         AlertDialog(
             onDismissRequest = { showPrivacyDialog = false },
-            containerColor = SurfaceContainer,
-            titleContentColor = PrimaryWhite,
-            textContentColor = OnSurfaceVariantZinc,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            titleContentColor = MaterialTheme.colorScheme.primary,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = { Text("FlightTracker · Data & Privacy", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
@@ -337,7 +353,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showPrivacyDialog = false }) {
-                    Text("Close", color = PrimaryWhite)
+                    Text("Close", color = MaterialTheme.colorScheme.primary)
                 }
             }
         )
@@ -353,7 +369,7 @@ private fun SettingsSectionBlock(
         Text(
             text = title,
             style = MaterialTheme.typography.labelMedium,
-            color = OutlineSilver
+            color = MaterialTheme.colorScheme.outline
         )
         content()
     }
@@ -378,25 +394,26 @@ private fun <T> SegmentedUnitRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = PrimaryWhite,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Surface(
             shape = RoundedCornerShape(6.dp),
-            color = SurfaceContainer
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Row(modifier = Modifier.padding(2.dp)) {
                 options.forEach { (title, value) ->
                     val isSelected = value == selected
                     val pillBg by animateColorAsState(
-                        targetValue = if (isSelected) PrimaryWhite else SurfaceContainer,
+                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                         animationSpec = tween(180),
                         label = "seg_bg"
                     )
                     val pillFg by animateColorAsState(
-                        targetValue = if (isSelected) OnPrimaryObsidian else OnSurfaceVariantZinc,
+                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                         animationSpec = tween(180),
                         label = "seg_fg"
                     )
@@ -430,12 +447,12 @@ private fun SettingsSwitchItem(
     testTag: String
 ) {
     val trackColor by animateColorAsState(
-        targetValue = if (checked) PrimaryWhite else SurfaceContainerHighest,
+        targetValue = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
         animationSpec = tween(160),
         label = "switch_track"
     )
     val thumbColor by animateColorAsState(
-        targetValue = if (checked) OnPrimaryObsidian else OutlineSilver,
+        targetValue = if (checked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.outline,
         animationSpec = tween(160),
         label = "switch_thumb"
     )
@@ -461,7 +478,7 @@ private fun SettingsSwitchItem(
         Text(
             text = title,
             style = MaterialTheme.typography.bodyMedium,
-            color = PrimaryWhite,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .weight(1f)
                 .padding(end = 12.dp),

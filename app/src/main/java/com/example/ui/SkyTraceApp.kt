@@ -305,6 +305,7 @@ fun SkyTraceApp(
                 composable(Routes.SETTINGS) {
                     SettingsScreen(
                         preferences = preferences,
+                        onSetThemeMode = viewModel::setThemeMode,
                         onSetAltitudeUnit = viewModel::setAltitudeUnit,
                         onSetSpeedUnit = viewModel::setSpeedUnit,
                         onSetDistanceUnit = viewModel::setDistanceUnit,

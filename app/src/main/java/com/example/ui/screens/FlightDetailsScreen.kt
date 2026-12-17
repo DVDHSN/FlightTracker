@@ -73,16 +73,7 @@ import com.example.domain.model.UnitFormatters
 import com.example.domain.model.UserPreferences
 import com.example.ui.components.PrimaryActionButton
 import com.example.ui.map.MapLibreMiniMap
-import com.example.ui.theme.BackgroundObsidian
-import com.example.ui.theme.OnSurfaceVariantZinc
-import com.example.ui.theme.OutlineSilver
-import com.example.ui.theme.OutlineVariantBorder
-import com.example.ui.theme.PrimaryWhite
-import com.example.ui.theme.SignalOrange
 import com.example.ui.theme.SkyTraceMonoStyles
-import com.example.ui.theme.SurfaceContainer
-import com.example.ui.theme.SurfaceContainerHigh
-import com.example.ui.theme.SurfaceContainerHighest
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -147,12 +138,12 @@ fun FlightDetailsScreen(
         ?: icao24.uppercase()
 
     val playButtonBorder by animateColorAsState(
-        targetValue = if (isPlaying) SignalOrange else OutlineVariantBorder,
+        targetValue = if (isPlaying) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant,
         animationSpec = tween(180),
         label = "replay_border"
     )
     val playButtonTint by animateColorAsState(
-        targetValue = if (isPlaying) SignalOrange else PrimaryWhite,
+        targetValue = if (isPlaying) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
         animationSpec = tween(180),
         label = "replay_tint"
     )
@@ -160,7 +151,7 @@ fun FlightDetailsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BackgroundObsidian)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         // CONTEXTUAL TOP BAR
         Row(
@@ -185,7 +176,7 @@ fun FlightDetailsScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = "Back",
-                        tint = PrimaryWhite,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -193,7 +184,7 @@ fun FlightDetailsScreen(
                     Text(
                         text = displayTitle,
                         style = MaterialTheme.typography.headlineSmall,
-                        color = PrimaryWhite,
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -202,7 +193,7 @@ fun FlightDetailsScreen(
                         Text(
                             text = topSubtitle,
                             style = MaterialTheme.typography.bodySmall,
-                            color = OnSurfaceVariantZinc,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -220,13 +211,13 @@ fun FlightDetailsScreen(
                     Icon(
                         imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                         contentDescription = "Save aircraft",
-                        tint = if (isSaved) SignalOrange else PrimaryWhite,
+                        tint = if (isSaved) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
         AnimatedVisibility(
             visible = isLoadingMetadata,
@@ -237,8 +228,8 @@ fun FlightDetailsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(2.dp),
-                color = SignalOrange,
-                trackColor = SurfaceContainerHigh
+                color = MaterialTheme.colorScheme.secondary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
             )
         }
 
@@ -265,7 +256,7 @@ fun FlightDetailsScreen(
                             .fillMaxWidth()
                             .height(136.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(SurfaceContainer)
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
                     ) {
                         val centerLat = playbackPoint?.latitude ?: aircraft?.latitude ?: 51.4700
                         val centerLon = playbackPoint?.longitude ?: aircraft?.longitude ?: -0.4543
@@ -293,12 +284,12 @@ fun FlightDetailsScreen(
                                     UnitFormatters.formatAltitude(playbackPoint.baroAltitudeMeters, preferences.altitudeUnit)
                                 }",
                                 style = SkyTraceMonoStyles.MonoSmall,
-                                color = PrimaryWhite,
+                                color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .padding(8.dp)
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(BackgroundObsidian.copy(alpha = 0.78f))
+                                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.85f))
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
@@ -315,7 +306,7 @@ fun FlightDetailsScreen(
                                     .size(48.dp)
                                     .testTag("trail_replay_play_button"),
                                 shape = CircleShape,
-                                color = SurfaceContainer,
+                                color = MaterialTheme.colorScheme.surfaceContainer,
                                 border = BorderStroke(0.5.dp, playButtonBorder),
                                 onClick = { isPlaying = !isPlaying }
                             ) {
@@ -337,9 +328,9 @@ fun FlightDetailsScreen(
                                     },
                                     valueRange = 0f..trackPoints.lastIndex.toFloat(),
                                     colors = SliderDefaults.colors(
-                                        thumbColor = SignalOrange,
-                                        activeTrackColor = SignalOrange,
-                                        inactiveTrackColor = SurfaceContainerHighest
+                                        thumbColor = MaterialTheme.colorScheme.secondary,
+                                        activeTrackColor = MaterialTheme.colorScheme.secondary,
+                                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -353,18 +344,18 @@ fun FlightDetailsScreen(
                                     Text(
                                         text = "REPLAY",
                                         style = SkyTraceMonoStyles.MonoSmall,
-                                        color = OutlineSilver
+                                        color = MaterialTheme.colorScheme.outline
                                     )
                                     Text(
                                         text = "${playbackIndex + 1} / ${trackPoints.size}",
                                         style = SkyTraceMonoStyles.MonoSmall,
-                                        color = OnSurfaceVariantZinc
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
                         }
                     }
-                    HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
 
@@ -381,26 +372,26 @@ fun FlightDetailsScreen(
                     Text(
                         text = "AIRCRAFT",
                         style = MaterialTheme.typography.labelMedium,
-                        color = OutlineSilver
+                        color = MaterialTheme.colorScheme.outline
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("ICAO24", style = MaterialTheme.typography.labelSmall, color = OnSurfaceVariantZinc)
+                            Text("ICAO24", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 text = (aircraft?.icao24 ?: icao24).uppercase(),
                                 style = SkyTraceMonoStyles.MonoMedium,
-                                color = PrimaryWhite
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("REGISTRATION", style = MaterialTheme.typography.labelSmall, color = OnSurfaceVariantZinc)
+                            Text("REGISTRATION", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 text = metadata?.registration ?: "—",
                                 style = SkyTraceMonoStyles.MonoMedium,
-                                color = PrimaryWhite
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -409,27 +400,27 @@ fun FlightDetailsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("MODEL", style = MaterialTheme.typography.labelSmall, color = OnSurfaceVariantZinc)
+                            Text("MODEL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 text = metadata?.modelName ?: metadata?.typeCode ?: aircraft?.originCountry ?: "Unknown",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = PrimaryWhite,
+                                color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("OPERATOR", style = MaterialTheme.typography.labelSmall, color = OnSurfaceVariantZinc)
+                            Text("OPERATOR", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 text = metadata?.operatorName ?: aircraft?.originCountry ?: "—",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = PrimaryWhite,
+                                color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
-                    HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
 
@@ -447,7 +438,7 @@ fun FlightDetailsScreen(
                     Text(
                         text = "ROUTE",
                         style = MaterialTheme.typography.labelMedium,
-                        color = OutlineSilver
+                        color = MaterialTheme.colorScheme.outline
                     )
                     if (route != null && route.hasAnyEndpoint) {
                         Row(
@@ -462,13 +453,13 @@ fun FlightDetailsScreen(
                                 Text(
                                     text = route.origin?.primaryCode ?: "—",
                                     style = MaterialTheme.typography.headlineSmall,
-                                    color = PrimaryWhite
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                                 route.origin?.secondaryCode?.let { icao ->
                                     Text(
                                         text = icao,
                                         style = SkyTraceMonoStyles.MonoSmall,
-                                        color = OutlineSilver
+                                        color = MaterialTheme.colorScheme.outline
                                     )
                                 }
                                 val origDesc = listOfNotNull(
@@ -479,7 +470,7 @@ fun FlightDetailsScreen(
                                     Text(
                                         text = origDesc,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = OnSurfaceVariantZinc,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -493,7 +484,7 @@ fun FlightDetailsScreen(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
                                     contentDescription = "Route direction",
-                                    tint = SignalOrange,
+                                    tint = MaterialTheme.colorScheme.secondary,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 if (route.hasCompleteCoordinates) {
@@ -508,7 +499,7 @@ fun FlightDetailsScreen(
                                     Text(
                                         text = UnitFormatters.formatDistance(distNm, preferences.distanceUnit),
                                         style = SkyTraceMonoStyles.MonoSmall,
-                                        color = OutlineSilver
+                                        color = MaterialTheme.colorScheme.outline
                                     )
                                 }
                             }
@@ -520,13 +511,13 @@ fun FlightDetailsScreen(
                                 Text(
                                     text = route.destination?.primaryCode ?: "—",
                                     style = MaterialTheme.typography.headlineSmall,
-                                    color = PrimaryWhite
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                                 route.destination?.secondaryCode?.let { icao ->
                                     Text(
                                         text = icao,
                                         style = SkyTraceMonoStyles.MonoSmall,
-                                        color = OutlineSilver
+                                        color = MaterialTheme.colorScheme.outline
                                     )
                                 }
                                 val destDesc = listOfNotNull(
@@ -537,7 +528,7 @@ fun FlightDetailsScreen(
                                     Text(
                                         text = destDesc,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = OnSurfaceVariantZinc,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -555,17 +546,17 @@ fun FlightDetailsScreen(
                             Text(
                                 text = metaSub,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = OnSurfaceVariantZinc
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     } else {
                         Text(
                             text = "Route unavailable for this callsign",
                             style = MaterialTheme.typography.bodySmall,
-                            color = OnSurfaceVariantZinc
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
 
@@ -581,12 +572,12 @@ fun FlightDetailsScreen(
                             Text(
                                 text = "TELEMETRY",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = OutlineSilver
+                                color = MaterialTheme.colorScheme.outline
                             )
                             Text(
                                 text = UnitFormatters.formatCoordinates(aircraft.latitude, aircraft.longitude),
                                 style = SkyTraceMonoStyles.MonoSmall,
-                                color = OnSurfaceVariantZinc
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Row(
@@ -594,7 +585,7 @@ fun FlightDetailsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("ALTITUDE", style = MaterialTheme.typography.labelSmall, color = OutlineSilver)
+                                Text("ALTITUDE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                                 Text(
                                     text = UnitFormatters.formatAltitude(
                                         aircraft.effectiveAltitudeMeters,
@@ -602,27 +593,27 @@ fun FlightDetailsScreen(
                                         aircraft.onGround
                                     ),
                                     style = SkyTraceMonoStyles.MonoMedium,
-                                    color = PrimaryWhite
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("SPEED", style = MaterialTheme.typography.labelSmall, color = OutlineSilver)
+                                Text("SPEED", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                                 Text(
                                     text = UnitFormatters.formatSpeed(aircraft.velocityMps, preferences.speedUnit),
                                     style = SkyTraceMonoStyles.MonoMedium,
-                                    color = PrimaryWhite
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("HEADING", style = MaterialTheme.typography.labelSmall, color = OutlineSilver)
+                                Text("HEADING", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                                 Text(
                                     text = UnitFormatters.formatHeading(aircraft.trueTrackDeg),
                                     style = SkyTraceMonoStyles.MonoMedium,
-                                    color = PrimaryWhite
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
@@ -672,12 +663,12 @@ fun FlightDetailsScreen(
                         Text(
                             text = "ALTITUDE PROFILE (${validPoints.size})",
                             style = MaterialTheme.typography.labelMedium,
-                            color = OutlineSilver
+                            color = MaterialTheme.colorScheme.outline
                         )
                         Text(
                             text = trendLabel,
                             style = SkyTraceMonoStyles.MonoSmall,
-                            color = PrimaryWhite
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
 
@@ -685,6 +676,9 @@ fun FlightDetailsScreen(
                         val minAlt = validPoints.minOf { it.baroAltitudeMeters!! }
                         val maxAlt = validPoints.maxOf { it.baroAltitudeMeters!! }
                         val range = (maxAlt - minAlt).coerceAtLeast(100.0)
+                        val gridLineColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                        val accentColor = MaterialTheme.colorScheme.secondary
+                        val headColor = MaterialTheme.colorScheme.primary
 
                         Canvas(
                             modifier = Modifier
@@ -693,14 +687,14 @@ fun FlightDetailsScreen(
                         ) {
                             val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))
                             drawLine(
-                                color = SurfaceContainerHighest,
+                                color = gridLineColor,
                                 start = Offset(0f, size.height * 0.25f),
                                 end = Offset(size.width, size.height * 0.25f),
                                 strokeWidth = 1.dp.toPx(),
                                 pathEffect = dash
                             )
                             drawLine(
-                                color = SurfaceContainerHighest,
+                                color = gridLineColor,
                                 start = Offset(0f, size.height * 0.75f),
                                 end = Offset(size.width, size.height * 0.75f),
                                 strokeWidth = 1.dp.toPx(),
@@ -721,24 +715,24 @@ fun FlightDetailsScreen(
                             }
                             drawPath(
                                 path = path,
-                                color = SignalOrange,
+                                color = accentColor,
                                 style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
                             )
 
                             if (activeValidIdx in validPoints.indices) {
                                 drawLine(
-                                    color = PrimaryWhite.copy(alpha = 0.28f),
+                                    color = headColor.copy(alpha = 0.28f),
                                     start = Offset(playheadOffset.x, 4.dp.toPx()),
                                     end = Offset(playheadOffset.x, size.height - 4.dp.toPx()),
                                     strokeWidth = 1.dp.toPx()
                                 )
                                 drawCircle(
-                                    color = SignalOrange.copy(alpha = 0.28f),
+                                    color = accentColor.copy(alpha = 0.28f),
                                     radius = 7.dp.toPx(),
                                     center = playheadOffset
                                 )
                                 drawCircle(
-                                    color = PrimaryWhite,
+                                    color = headColor,
                                     radius = 3.5.dp.toPx(),
                                     center = playheadOffset
                                 )
@@ -754,7 +748,7 @@ fun FlightDetailsScreen(
                             Text(
                                 text = "Start · ${UnitFormatters.formatAltitude(firstAlt, preferences.altitudeUnit)}",
                                 style = SkyTraceMonoStyles.MonoSmall,
-                                color = OutlineSilver
+                                color = MaterialTheme.colorScheme.outline
                             )
                             Text(
                                 text = if (activeValidIdx == validPoints.lastIndex) {
@@ -763,7 +757,7 @@ fun FlightDetailsScreen(
                                     "Cursor · ${UnitFormatters.formatAltitude(activeAlt, preferences.altitudeUnit)}"
                                 },
                                 style = SkyTraceMonoStyles.MonoSmall,
-                                color = PrimaryWhite
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     } else {
@@ -776,7 +770,7 @@ fun FlightDetailsScreen(
                                 )
                             }",
                             style = MaterialTheme.typography.bodySmall,
-                            color = OnSurfaceVariantZinc
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -787,9 +781,9 @@ fun FlightDetailsScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BackgroundObsidian)
+                .background(MaterialTheme.colorScheme.background)
         ) {
-            HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

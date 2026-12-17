@@ -18,6 +18,7 @@ enum class DataFreshness {
 enum class AltitudeUnit { FEET, METERS }
 enum class SpeedUnit { KNOTS, KMH }
 enum class DistanceUnit { NM, KM }
+enum class ThemeMode(val label: String) { SYSTEM("System"), DARK("Dark"), LIGHT("Light") }
 
 enum class TrafficFilter(val label: String) {
     ALL("All"),
@@ -58,7 +59,8 @@ data class UserPreferences(
     val overheadWatchRadiusNm: Int = 25,
     val squawkAlertsEnabled: Boolean = true,
     val savedTakeoffAlertsEnabled: Boolean = true,
-    val aircraftClusteringEnabled: Boolean = true
+    val aircraftClusteringEnabled: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM
 )
 
 @Immutable

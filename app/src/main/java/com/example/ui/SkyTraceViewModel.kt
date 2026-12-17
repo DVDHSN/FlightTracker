@@ -32,6 +32,7 @@ import com.example.domain.model.RecentlyViewedItem
 import com.example.domain.model.SavedAircraftItem
 import com.example.domain.model.SavedRegion
 import com.example.domain.model.SpeedUnit
+import com.example.domain.model.ThemeMode
 import com.example.domain.model.TrackPoint
 import com.example.domain.model.TrafficFilter
 import com.example.domain.model.UnitFormatters
@@ -742,4 +743,5 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
     fun setOverheadWatchRadiusNm(radiusNm: Int) = viewModelScope.launch { preferencesRepo.setOverheadWatchRadiusNm(radiusNm) }
     fun setSquawkAlertsEnabled(enabled: Boolean) = viewModelScope.launch { preferencesRepo.setSquawkAlertsEnabled(enabled) }
     fun setAircraftClusteringEnabled(enabled: Boolean) = viewModelScope.launch { preferencesRepo.setAircraftClusteringEnabled(enabled) }
+    fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { preferencesRepo.setThemeMode(mode) }
 }

@@ -18,11 +18,15 @@ import com.example.domain.model.DistanceUnit
 import com.example.domain.model.FlightAnalyzer
 import com.example.domain.model.FlightAnomalyType
 import com.example.domain.model.SpeedUnit
+import com.example.domain.model.ThemeMode
 import com.example.domain.model.TrackPoint
 import com.example.domain.model.UnitFormatters
+import com.example.domain.model.UserPreferences
 import com.example.ui.map.MercatorProjection
+import com.example.ui.map.OpenFreeMapStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -460,5 +464,20 @@ class SkyTraceUnitTest {
         assertTrue(entities.any { it.iata == "JFK" && it.icao == "KJFK" })
         assertTrue(entities.any { it.iata == "SYD" && it.icao == "YSSY" })
         assertTrue(entities.any { it.iata == "" && it.icao == it.code })
+    }
+
+    @Test
+    fun `theme mode preference defaults to system and openfreemap switches light and dark styles`() {
+        val prefs = UserPreferences()
+        assertEquals(ThemeMode.SYSTEM, prefs.themeMode)
+        assertEquals(listOf(ThemeMode.SYSTEM, ThemeMode.DARK, ThemeMode.LIGHT), ThemeMode.entries)
+
+        val darkJson = OpenFreeMapStyle.styleJson(darkTheme = true)
+        val lightJson = OpenFreeMapStyle.styleJson(darkTheme = false)
+        assertNotEquals(darkJson, lightJson)
+        assertTrue(darkJson.contains("\"#07090D\""))
+        assertTrue(darkJson.contains("\"#1D1F26\""))
+        assertTrue(lightJson.contains("\"#F4F6F8\""))
+        assertTrue(lightJson.contains("\"#D6E4F0\""))
     }
 }

@@ -78,20 +78,8 @@ import com.example.ui.components.MinimalTabStrip
 import com.example.ui.map.MapCameraState
 import com.example.ui.map.MercatorProjection
 import com.example.ui.map.WorldLandmasses
-import com.example.ui.theme.BackgroundObsidian
-import com.example.ui.theme.MapLandmassFill
-import com.example.ui.theme.MapLandmassStroke
-import com.example.ui.theme.MapRingInner
-import com.example.ui.theme.MapSeaFill
-import com.example.ui.theme.OnPrimaryObsidian
-import com.example.ui.theme.OnSurfaceVariantZinc
-import com.example.ui.theme.OutlineSilver
-import com.example.ui.theme.OutlineVariantBorder
-import com.example.ui.theme.PrimaryWhite
-import com.example.ui.theme.SignalOrange
+import com.example.ui.theme.LocalSkyTraceRadarColors
 import com.example.ui.theme.SkyTraceMonoStyles
-import com.example.ui.theme.SurfaceContainer
-import com.example.ui.theme.SurfaceContainerHigh
 
 private enum class SavedTabFilter(val label: String) {
     ALL("All"),
@@ -159,7 +147,7 @@ fun SavedScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BackgroundObsidian)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         // COMPACT HEADER
         Column(
@@ -172,7 +160,7 @@ fun SavedScreen(
             Text(
                 text = "Saved",
                 style = MaterialTheme.typography.headlineMedium,
-                color = PrimaryWhite
+                color = MaterialTheme.colorScheme.primary
             )
             MinimalTabStrip(
                 tabs = SavedTabFilter.entries.map { tab ->
@@ -182,7 +170,7 @@ fun SavedScreen(
                 onSelect = { activeTab = it }
             )
         }
-        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -210,7 +198,7 @@ fun SavedScreen(
                                 Text(
                                     text = "Overhead Watch",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = PrimaryWhite
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
                                     text = if (preferences.overheadWatchEnabled) {
@@ -219,13 +207,17 @@ fun SavedScreen(
                                         "Off"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = OnSurfaceVariantZinc
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (preferences.overheadWatchEnabled) PrimaryWhite else SurfaceContainerHigh,
-                                border = BorderStroke(0.5.dp, OutlineVariantBorder),
+                                color = if (preferences.overheadWatchEnabled) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
                                 onClick = { handleToggleOverheadWatch(!preferences.overheadWatchEnabled) },
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
@@ -234,7 +226,11 @@ fun SavedScreen(
                                 Text(
                                     text = if (preferences.overheadWatchEnabled) "ON" else "OFF",
                                     style = SkyTraceMonoStyles.MonoSmall,
-                                    color = if (preferences.overheadWatchEnabled) OnPrimaryObsidian else OnSurfaceVariantZinc,
+                                    color = if (preferences.overheadWatchEnabled) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
@@ -255,7 +251,7 @@ fun SavedScreen(
                                 Text(
                                     text = "Radius",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = OnSurfaceVariantZinc,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f)
                                 )
                                 listOf(10, 25, 50).forEach { radius ->
@@ -263,14 +259,22 @@ fun SavedScreen(
                                     Surface(
                                         modifier = Modifier.minimumInteractiveComponentSize(),
                                         shape = RoundedCornerShape(6.dp),
-                                        color = if (selected) PrimaryWhite else BackgroundObsidian,
-                                        border = BorderStroke(0.5.dp, OutlineVariantBorder),
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        },
+                                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
                                         onClick = { onSetOverheadRadius(radius) }
                                     ) {
                                         Text(
                                             text = "${radius}nm",
                                             style = SkyTraceMonoStyles.MonoSmall,
-                                            color = if (selected) OnPrimaryObsidian else OnSurfaceVariantZinc,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
                                     }
@@ -285,7 +289,7 @@ fun SavedScreen(
                         ) {
                             Column {
                                 airspaceAlerts.take(5).forEach { alert ->
-                                    HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -298,21 +302,21 @@ fun SavedScreen(
                                         Icon(
                                             imageVector = Icons.Outlined.WarningAmber,
                                             contentDescription = null,
-                                            tint = SignalOrange,
+                                            tint = MaterialTheme.colorScheme.secondary,
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = alert.title,
                                                 style = MaterialTheme.typography.titleSmall,
-                                                color = PrimaryWhite,
+                                                color = MaterialTheme.colorScheme.primary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
                                                 text = alert.subtitle,
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = OnSurfaceVariantZinc,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -325,11 +329,11 @@ fun SavedScreen(
                             Text(
                                 text = "No active airspace alerts.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = OnSurfaceVariantZinc,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 6.dp)
                             )
                         }
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
@@ -344,7 +348,7 @@ fun SavedScreen(
                         Text(
                             text = "TRACKED FLIGHTS",
                             style = MaterialTheme.typography.labelMedium,
-                            color = OutlineSilver
+                            color = MaterialTheme.colorScheme.outline
                         )
                         if (savedAircraft.isEmpty()) {
                             EmptySavedRow("No tracked flights yet")
@@ -378,7 +382,7 @@ fun SavedScreen(
                                             Text(
                                                 text = liveMatch?.displayCallsign ?: item.callsign,
                                                 style = MaterialTheme.typography.titleMedium,
-                                                color = PrimaryWhite,
+                                                color = MaterialTheme.colorScheme.primary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -397,7 +401,7 @@ fun SavedScreen(
                                             Text(
                                                 text = sub,
                                                 style = if (isAirborne) SkyTraceMonoStyles.MonoSmall else MaterialTheme.typography.bodySmall,
-                                                color = OnSurfaceVariantZinc,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -410,12 +414,12 @@ fun SavedScreen(
                                         Icon(
                                             imageVector = Icons.Outlined.Close,
                                             contentDescription = "Remove saved flight",
-                                            tint = OnSurfaceVariantZinc,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }
-                                HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                             }
                         }
                     }
@@ -434,7 +438,7 @@ fun SavedScreen(
                         Text(
                             text = "SAVED AIRPORTS",
                             style = MaterialTheme.typography.labelMedium,
-                            color = OutlineSilver
+                            color = MaterialTheme.colorScheme.outline
                         )
                         if (savedAirports.isEmpty()) {
                             EmptySavedRow("No saved airports")
@@ -461,12 +465,12 @@ fun SavedScreen(
                                         Text(
                                             text = ap.displayCode,
                                             style = MaterialTheme.typography.titleMedium,
-                                            color = PrimaryWhite
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                         Text(
                                             text = ap.name,
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = OnSurfaceVariantZinc,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -474,10 +478,10 @@ fun SavedScreen(
                                     Text(
                                         text = "$count live",
                                         style = SkyTraceMonoStyles.MonoSmall,
-                                        color = OutlineSilver
+                                        color = MaterialTheme.colorScheme.outline
                                     )
                                 }
-                                HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                             }
                         }
                     }
@@ -496,7 +500,7 @@ fun SavedScreen(
                             Text(
                                 text = "SAVED REGIONS",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = OutlineSilver
+                                color = MaterialTheme.colorScheme.outline
                             )
                             Row(
                                 modifier = Modifier
@@ -511,13 +515,13 @@ fun SavedScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.Add,
                                     contentDescription = null,
-                                    tint = PrimaryWhite,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = "Pin map",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = PrimaryWhite
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -555,14 +559,14 @@ fun SavedScreen(
                                     Text(
                                         text = region.name,
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = PrimaryWhite,
+                                        color = MaterialTheme.colorScheme.primary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = "${regionAircraft.size} nearby",
                                         style = SkyTraceMonoStyles.MonoSmall,
-                                        color = OnSurfaceVariantZinc
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
 
@@ -572,8 +576,8 @@ fun SavedScreen(
                                             .width(84.dp)
                                             .height(48.dp)
                                             .clip(RoundedCornerShape(8.dp))
-                                            .border(0.5.dp, OutlineVariantBorder, RoundedCornerShape(8.dp))
-                                            .background(MapSeaFill)
+                                            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+                                            .background(LocalSkyTraceRadarColors.current.mapSeaFill)
                                     ) {
                                         RadarRegionPreviewCanvas(
                                             region = region,
@@ -591,14 +595,14 @@ fun SavedScreen(
                                             Icon(
                                                 imageVector = Icons.Outlined.Close,
                                                 contentDescription = "Delete region",
-                                                tint = OnSurfaceVariantZinc,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
                                     }
                                 }
                             }
-                            HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                 }
@@ -611,7 +615,7 @@ fun SavedScreen(
                         Text(
                             text = "RECENTLY VIEWED",
                             style = MaterialTheme.typography.labelMedium,
-                            color = OutlineSilver
+                            color = MaterialTheme.colorScheme.outline
                         )
                         val nowMillis = remember(recentlyViewed) { System.currentTimeMillis() }
                         recentlyViewed.take(4).forEach { item ->
@@ -635,12 +639,12 @@ fun SavedScreen(
                                     Text(
                                         text = item.callsign,
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = PrimaryWhite
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                     Text(
                                         text = item.subtitle.substringBefore(" · "),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = OnSurfaceVariantZinc,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -648,10 +652,10 @@ fun SavedScreen(
                                 Text(
                                     text = UnitFormatters.formatRelativeTime(ageSec),
                                     style = SkyTraceMonoStyles.MonoSmall,
-                                    color = OutlineSilver
+                                    color = MaterialTheme.colorScheme.outline
                                 )
                             }
-                            HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                 }
@@ -662,9 +666,9 @@ fun SavedScreen(
     if (showAddRegionDialog) {
         AlertDialog(
             onDismissRequest = { showAddRegionDialog = false },
-            containerColor = SurfaceContainer,
-            titleContentColor = PrimaryWhite,
-            textContentColor = OnSurfaceVariantZinc,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            titleContentColor = MaterialTheme.colorScheme.primary,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = { Text("Save Current Map Region", style = MaterialTheme.typography.titleLarge) },
             text = {
                 OutlinedTextField(
@@ -685,12 +689,12 @@ fun SavedScreen(
                         }
                     }
                 ) {
-                    Text("Save", color = PrimaryWhite)
+                    Text("Save", color = MaterialTheme.colorScheme.primary)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddRegionDialog = false }) {
-                    Text("Cancel", color = OnSurfaceVariantZinc)
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -702,10 +706,10 @@ private fun EmptySavedRow(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
-        color = OnSurfaceVariantZinc,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(vertical = 8.dp)
     )
-    HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
@@ -723,10 +727,15 @@ private fun RadarRegionPreviewCanvas(
             zoom = (region.zoom - 1.5f).coerceIn(2.2f, 6.2f)
         )
     }
-    val landColor = MapLandmassFill
-    val seaColor = MapSeaFill
-    val landStroke = MapLandmassStroke
-    val ringColor = MapRingInner
+    val radarColors = LocalSkyTraceRadarColors.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val landColor = radarColors.mapLandmassFill
+    val seaColor = radarColors.mapSeaFill
+    val landStroke = radarColors.mapLandmassStroke
+    val ringColor = radarColors.mapRingInner
+    val accentColor = radarColors.signalAccent
+    val midSpectrum = radarColors.spectrumMid
+    val lowSpectrum = radarColors.spectrumLow
 
     Box(
         modifier = modifier.drawWithCache {
@@ -760,7 +769,7 @@ private fun RadarRegionPreviewCanvas(
                     drawCircle(color = ringColor, radius = rOuter, center = center, style = ringStrokeStyle)
                     drawCircle(color = ringColor, radius = rInner, center = center, style = ringStrokeStyle)
                 }
-                drawCircle(color = SignalOrange.copy(alpha = 0.65f), radius = dotRadius, center = center)
+                drawCircle(color = accentColor.copy(alpha = 0.65f), radius = dotRadius, center = center)
 
                 val limit = minOf(nearbyAircraft.size, 36)
                 for (i in 0 until limit) {
@@ -769,12 +778,12 @@ private fun RadarRegionPreviewCanvas(
                     if (pos.x in -4f..(w + 4f) && pos.y in -4f..(h + 4f)) {
                         val alt = ac.effectiveAltitudeMeters ?: 0.0
                         val dotColor = when {
-                            ac.isEmergencySquawk -> SignalOrange
-                            radarSpectrumEnabled && alt > 8500.0 -> PrimaryWhite
-                            radarSpectrumEnabled && alt > 3000.0 -> Color(0xFFA78BFA)
-                            radarSpectrumEnabled -> Color(0xFF38BDF8)
-                            i == 0 -> SignalOrange
-                            else -> PrimaryWhite.copy(alpha = 0.85f)
+                            ac.isEmergencySquawk -> accentColor
+                            radarSpectrumEnabled && alt > 8500.0 -> primaryColor
+                            radarSpectrumEnabled && alt > 3000.0 -> midSpectrum
+                            radarSpectrumEnabled -> lowSpectrum
+                            i == 0 -> accentColor
+                            else -> primaryColor.copy(alpha = 0.85f)
                         }
                         drawCircle(color = dotColor, radius = dotRadius, center = pos)
                     }

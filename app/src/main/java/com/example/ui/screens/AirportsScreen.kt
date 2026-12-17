@@ -71,14 +71,7 @@ import com.example.ui.components.PrimaryActionButton
 import com.example.ui.components.SkyTraceSearchField
 import com.example.ui.map.LatLon
 import com.example.ui.map.MapLibreMiniMap
-import com.example.ui.theme.BackgroundObsidian
-import com.example.ui.theme.OnSurfaceVariantZinc
-import com.example.ui.theme.OutlineSilver
-import com.example.ui.theme.OutlineVariantBorder
-import com.example.ui.theme.PrimaryWhite
-import com.example.ui.theme.SignalOrange
 import com.example.ui.theme.SkyTraceMonoStyles
-import com.example.ui.theme.SurfaceContainer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -146,7 +139,7 @@ fun AirportsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BackgroundObsidian)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         Column(
             modifier = Modifier
@@ -158,7 +151,7 @@ fun AirportsScreen(
             Text(
                 text = "Airports",
                 style = MaterialTheme.typography.headlineMedium,
-                color = PrimaryWhite
+                color = MaterialTheme.colorScheme.primary
             )
             SkyTraceSearchField(
                 value = filterQuery,
@@ -173,7 +166,7 @@ fun AirportsScreen(
                             Icon(
                                 imageVector = Icons.Outlined.Close,
                                 contentDescription = "Clear airport filter",
-                                tint = OnSurfaceVariantZinc,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -182,7 +175,7 @@ fun AirportsScreen(
                 modifier = Modifier.testTag("airports_search_field")
             )
         }
-        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -223,12 +216,12 @@ fun AirportsScreen(
                             Text(
                                 text = "NEAREST HUB",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = OutlineSilver
+                                color = MaterialTheme.colorScheme.outline
                             )
                             Text(
                                 text = UnitFormatters.formatDistance(distNm, preferences.distanceUnit),
                                 style = SkyTraceMonoStyles.MonoSmall,
-                                color = OnSurfaceVariantZinc
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
@@ -237,8 +230,8 @@ fun AirportsScreen(
                                 .fillMaxWidth()
                                 .height(96.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .border(0.5.dp, OutlineVariantBorder, RoundedCornerShape(12.dp))
-                                .background(SurfaceContainer)
+                                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
                         ) {
                             key(nearestHub.icao) {
                                 MapLibreMiniMap(
@@ -260,12 +253,12 @@ fun AirportsScreen(
                             Text(
                                 text = "$catPrefix${nearbyAircraft.size} nearby",
                                 style = SkyTraceMonoStyles.MonoSmall,
-                                color = PrimaryWhite,
+                                color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .padding(8.dp)
                                     .clip(RoundedCornerShape(4.dp))
-                                    .background(BackgroundObsidian.copy(alpha = 0.78f))
+                                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.85f))
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -279,12 +272,12 @@ fun AirportsScreen(
                                 Text(
                                     text = nearestHub.displayCode,
                                     style = MaterialTheme.typography.headlineSmall,
-                                    color = PrimaryWhite
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
                                     text = "${nearestHub.city} · ${nearestHub.country}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = OnSurfaceVariantZinc,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -299,7 +292,7 @@ fun AirportsScreen(
                                     Icon(
                                         imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                                         contentDescription = "Save ${nearestHub.displayCode} airport",
-                                        tint = PrimaryWhite,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -312,7 +305,7 @@ fun AirportsScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.Radar,
                                         contentDescription = "View ${nearestHub.displayCode} on map",
-                                        tint = SignalOrange,
+                                        tint = MaterialTheme.colorScheme.secondary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -331,7 +324,7 @@ fun AirportsScreen(
                             onSelectAircraft = onSelectAircraft
                         )
 
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
@@ -341,7 +334,7 @@ fun AirportsScreen(
                     Text(
                         text = "NEARBY AIRPORTS",
                         style = MaterialTheme.typography.labelMedium,
-                        color = OutlineSilver
+                        color = MaterialTheme.colorScheme.outline
                     )
                 }
 
@@ -371,7 +364,7 @@ fun AirportsScreen(
                     Text(
                         text = "No matching airports.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = OnSurfaceVariantZinc,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp)
                     )
                 }
@@ -391,8 +384,8 @@ fun AirportsScreen(
         ModalBottomSheet(
             onDismissRequest = { inspectedAirport = null },
             sheetState = sheetState,
-            containerColor = SurfaceContainer,
-            contentColor = PrimaryWhite
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.primary
         ) {
             Column(
                 modifier = Modifier
@@ -415,14 +408,14 @@ fun AirportsScreen(
                             Text(
                                 text = if (ap.iata.isNotBlank()) "${ap.iata} / ${ap.icao}" else ap.icao,
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = PrimaryWhite
+                                color = MaterialTheme.colorScheme.primary
                             )
                             metar?.flightCategory?.let { FlightCategoryPill(it) }
                         }
                         Text(
                             text = "${ap.name} · ${ap.city}, ${ap.country}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = OnSurfaceVariantZinc,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -435,7 +428,7 @@ fun AirportsScreen(
                             Icon(
                                 imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                                 contentDescription = "Save ${ap.displayCode} airport",
-                                tint = PrimaryWhite
+                                tint = MaterialTheme.colorScheme.primary
                             )
                         }
                         IconButton(
@@ -445,7 +438,7 @@ fun AirportsScreen(
                             Icon(
                                 imageVector = Icons.Outlined.Close,
                                 contentDescription = "Close airport sheet",
-                                tint = OnSurfaceVariantZinc
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -456,7 +449,7 @@ fun AirportsScreen(
                         .fillMaxWidth()
                         .height(156.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(BackgroundObsidian)
+                        .background(MaterialTheme.colorScheme.background)
                 ) {
                     key(ap.icao) {
                         MapLibreMiniMap(
@@ -521,7 +514,7 @@ private fun MetarWeatherStrip(metar: MetarReport) {
             .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(modifier = Modifier.height(2.dp))
 
         val windPart = when {
@@ -541,14 +534,14 @@ private fun MetarWeatherStrip(metar: MetarReport) {
                 .joinToString(" · ")
                 .ifBlank { "Weather observation active" },
             style = SkyTraceMonoStyles.MonoSmall,
-            color = PrimaryWhite
+            color = MaterialTheme.colorScheme.primary
         )
 
         AnimatedVisibility(visible = showRaw) {
             Text(
                 text = metar.rawOb,
                 style = SkyTraceMonoStyles.MonoSmall,
-                color = OnSurfaceVariantZinc
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -572,7 +565,7 @@ private fun AirportOperationsBoard(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
         MinimalTabStrip(
             tabs = AirportBoardTab.entries.map { tab ->
                 val countSuffix = when (tab) {
@@ -608,7 +601,7 @@ private fun AirportOperationsBoard(
                                 Text(
                                     text = "No live traffic within 40 nm.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = OnSurfaceVariantZinc,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(vertical = 4.dp)
                                 )
                             } else {
@@ -640,7 +633,7 @@ private fun AirportOperationsBoard(
                                     Text(
                                         text = board?.statusNote ?: "No recent arrivals or inbound traffic.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = OnSurfaceVariantZinc,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(vertical = 4.dp)
                                     )
                                 }
@@ -669,7 +662,7 @@ private fun AirportOperationsBoard(
                                     Text(
                                         text = board?.statusNote ?: "No recent departures or outbound traffic.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = OnSurfaceVariantZinc,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(vertical = 4.dp)
                                     )
                                 }
@@ -702,12 +695,12 @@ private fun LiveAirportTrafficRow(
             Text(
                 text = ac.displayCallsign,
                 style = MaterialTheme.typography.titleSmall,
-                color = PrimaryWhite
+                color = MaterialTheme.colorScheme.primary
             )
             Text(
                 text = "${ac.originCountry} · ${UnitFormatters.formatSpeed(ac.velocityMps, preferences.speedUnit)}",
                 style = MaterialTheme.typography.labelSmall,
-                color = OnSurfaceVariantZinc
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Text(
@@ -717,7 +710,7 @@ private fun LiveAirportTrafficRow(
                 ac.onGround
             ),
             style = SkyTraceMonoStyles.MonoSmall,
-            color = PrimaryWhite
+            color = MaterialTheme.colorScheme.primary
         )
     }
 }
@@ -744,14 +737,14 @@ private fun AirportFlightRow(
             Icon(
                 imageVector = if (isArrival) Icons.Outlined.FlightLand else Icons.Outlined.FlightTakeoff,
                 contentDescription = null,
-                tint = SignalOrange,
+                tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(16.dp)
             )
             Column {
                 Text(
                     text = flight.callsign,
                     style = MaterialTheme.typography.titleSmall,
-                    color = PrimaryWhite
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -759,21 +752,21 @@ private fun AirportFlightRow(
                 ) {
                     val from = if (isArrival) (flight.estDepartureAirport ?: "----") else airportIcao
                     val to = if (isArrival) airportIcao else (flight.estArrivalAirport ?: "----")
-                    Text(from, style = SkyTraceMonoStyles.MonoSmall, color = OnSurfaceVariantZinc)
+                    Text(from, style = SkyTraceMonoStyles.MonoSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
                         contentDescription = null,
-                        tint = OutlineSilver,
+                        tint = MaterialTheme.colorScheme.outline,
                         modifier = Modifier.size(12.dp)
                     )
-                    Text(to, style = SkyTraceMonoStyles.MonoSmall, color = OnSurfaceVariantZinc)
+                    Text(to, style = SkyTraceMonoStyles.MonoSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         Text(
             text = "${timeText}Z",
             style = SkyTraceMonoStyles.MonoSmall,
-            color = OutlineSilver
+            color = MaterialTheme.colorScheme.outline
         )
     }
 }
@@ -811,12 +804,12 @@ private fun NearbyAirportListRow(
                 Text(
                     text = airport.displayCode,
                     style = MaterialTheme.typography.titleMedium,
-                    color = PrimaryWhite
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Text(
                     text = airport.city,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = OnSurfaceVariantZinc,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -824,10 +817,10 @@ private fun NearbyAirportListRow(
             Text(
                 text = "$distanceText · $flightsCount",
                 style = SkyTraceMonoStyles.MonoSmall,
-                color = OutlineSilver,
+                color = MaterialTheme.colorScheme.outline,
                 maxLines = 1
             )
         }
-        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
 }

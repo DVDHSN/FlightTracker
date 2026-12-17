@@ -26,12 +26,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.material3.MaterialTheme
 import com.example.data.repository.BoundingBox
 import com.example.domain.model.AircraftState
 import com.example.domain.model.Airport
 import com.example.domain.model.FlightRoute
 import com.example.domain.model.TrackPoint
-import com.example.ui.theme.BackgroundObsidian
+import com.example.ui.theme.LocalIsDarkTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
@@ -143,6 +144,7 @@ fun MapLibreRadarMap(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val density = LocalDensity.current
+    val isDarkTheme = LocalIsDarkTheme.current
 
     remember { MapLibre.getInstance(context.applicationContext) }
 
@@ -222,13 +224,6 @@ fun MapLibreRadarMap(
                 .zoom(initialCamera.zoom.toDouble())
                 .tilt(if (terrain3dEnabled) 42.0 else 0.0)
                 .build()
-
-            map.setStyle(Style.Builder().fromJson(OpenFreeMapStyle.STYLE_JSON)) { style ->
-                if (!isDisposed) {
-                    setupSkyTraceOverlayLayers(style, density.density)
-                    loadedStyle = style
-                }
-            }
 
             map.addOnCameraMoveStartedListener { reason ->
                 if (!isDisposed && reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
@@ -314,6 +309,24 @@ fun MapLibreRadarMap(
                     currentOnSelectIcao(null)
                 }
                 true
+            }
+        }
+    }
+
+    // Load and reload MapLibre style & overlay layers whenever dark/light theme changes
+    LaunchedEffect(mapRef, isDarkTheme) {
+        if (isDisposed) return@LaunchedEffect
+        val map = mapRef ?: return@LaunchedEffect
+        loadedStyle = null
+        runCatching {
+            map.uiSettings.setAttributionTintColor(
+                if (isDarkTheme) 0xFF71717A.toInt() else 0xFF64748B.toInt()
+            )
+            map.setStyle(Style.Builder().fromJson(OpenFreeMapStyle.styleJson(isDarkTheme))) { style ->
+                if (!isDisposed) {
+                    setupSkyTraceOverlayLayers(style, density.density, isDarkTheme)
+                    loadedStyle = style
+                }
             }
         }
     }
@@ -426,9 +439,13 @@ fun MapLibreRadarMap(
     }
 
     // Update Airports Source on Default dispatcher
-    LaunchedEffect(loadedStyle, airports) {
+    LaunchedEffect(loadedStyle, airports, isDarkTheme) {
         if (isDisposed) return@LaunchedEffect
         val style = loadedStyle ?: return@LaunchedEffect
+        val majorStroke = if (isDarkTheme) "#FAFAFA" else "#0F172A"
+        val minorStroke = if (isDarkTheme) "#71717A" else "#64748B"
+        val majorLabel = if (isDarkTheme) "#A1A1AA" else "#0F172A"
+        val minorLabel = if (isDarkTheme) "#71717A" else "#475569"
         val fc = withContext(Dispatchers.Default) {
             val features = airports.map { ap ->
                 val isMajor = ap.isMajorHub || ap.airportTier == 1
@@ -436,8 +453,8 @@ fun MapLibreRadarMap(
                     addStringProperty("code", ap.displayCode)
                     addStringProperty("iata", ap.iata)
                     addNumberProperty("major", if (isMajor) 1 else 0)
-                    addStringProperty("strokeColor", if (isMajor) "#FAFAFA" else "#71717A")
-                    addStringProperty("labelColor", if (isMajor) "#A1A1AA" else "#71717A")
+                    addStringProperty("strokeColor", if (isMajor) majorStroke else minorStroke)
+                    addStringProperty("labelColor", if (isMajor) majorLabel else minorLabel)
                 }
             }
             FeatureCollection.fromFeatures(features)
@@ -538,20 +555,21 @@ fun MapLibreRadarMap(
     }
 
     // Update Selected Flight Trail Source on Default dispatcher
-    LaunchedEffect(loadedStyle, selectedAircraft, selectedTrack, showFlightTrails, radarSpectrumEnabled) {
+    LaunchedEffect(loadedStyle, selectedAircraft, selectedTrack, showFlightTrails, radarSpectrumEnabled, isDarkTheme) {
         if (isDisposed) return@LaunchedEffect
         val style = loadedStyle ?: return@LaunchedEffect
         val vis = if (showFlightTrails && selectedAircraft != null) Property.VISIBLE else Property.NONE
+        val primaryAccent = if (isDarkTheme) "#FF4D2E" else "#E53E1A"
         val trailColor = if (radarSpectrumEnabled && selectedAircraft != null) {
             val alt = selectedAircraft.effectiveAltitudeMeters ?: 0.0
             when {
-                selectedAircraft.onGround -> "#71717A"
-                alt > 8500.0 -> "#FF4D2E"
-                alt > 3000.0 -> "#A78BFA"
-                else -> "#38BDF8"
+                selectedAircraft.onGround -> if (isDarkTheme) "#71717A" else "#94A3B8"
+                alt > 8500.0 -> primaryAccent
+                alt > 3000.0 -> if (isDarkTheme) "#A78BFA" else "#7C3AED"
+                else -> if (isDarkTheme) "#38BDF8" else "#0284C7"
             }
         } else {
-            "#FF4D2E"
+            primaryAccent
         }
 
         if (!showFlightTrails || selectedAircraft == null) {
@@ -709,37 +727,67 @@ fun MapLibreRadarMap(
         factory = { mapView },
         modifier = modifier
             .fillMaxSize()
-            .background(BackgroundObsidian)
+            .background(MaterialTheme.colorScheme.background)
             .semantics { contentDescription = "Live worldwide OpenFreeMap aircraft radar" }
     )
 }
 
-private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
+private fun setupSkyTraceOverlayLayers(style: Style, density: Float, isDarkTheme: Boolean) {
+    val accentColorInt = if (isDarkTheme) 0xFFFF4D2E.toInt() else 0xFFE53E1A.toInt()
+    val accentHex = if (isDarkTheme) "#FF4D2E" else "#E53E1A"
+    val primaryHex = if (isDarkTheme) "#FAFAFA" else "#0F172A"
+    val secondaryLabelHex = if (isDarkTheme) "#A1A1AA" else "#334155"
+    val haloHex = if (isDarkTheme) "#09090B" else "#F4F6F8"
+    val fillContrastHex = if (isDarkTheme) "#09090B" else "#FFFFFF"
+    val clusterFillHex = if (isDarkTheme) "#16161A" else "#FFFFFF"
+    val ringHex = if (isDarkTheme) "#343744" else "#94A3B8"
+
     // Register crisp vector-drawn plane sprites from cached sprite atlas
-    style.addImage(IMG_PLANE_WHITE, SkyTraceSpriteCache.getPlaneBitmap(density, 0xFFFAFAFA.toInt(), selected = false))
-    style.addImage(IMG_PLANE_SILVER, SkyTraceSpriteCache.getPlaneBitmap(density, 0xFFD4D4D8.toInt(), selected = false))
-    style.addImage(IMG_PLANE_ZINC, SkyTraceSpriteCache.getPlaneBitmap(density, 0xFFA1A1AA.toInt(), selected = false))
-    style.addImage(IMG_PLANE_GROUND, SkyTraceSpriteCache.getPlaneBitmap(density, 0xFF71717A.toInt(), selected = false))
-    style.addImage(IMG_PLANE_SELECTED, SkyTraceSpriteCache.getPlaneBitmap(density, 0xFFFF4D2E.toInt(), selected = true))
-    style.addImage(IMG_PLANE_SPEC_LOW, SkyTraceSpriteCache.getPlaneBitmap(density, 0xFF38BDF8.toInt(), selected = false))
-    style.addImage(IMG_PLANE_SPEC_MID, SkyTraceSpriteCache.getPlaneBitmap(density, 0xFFA78BFA.toInt(), selected = false))
-    style.addImage(IMG_PLANE_SPEC_HIGH, SkyTraceSpriteCache.getPlaneBitmap(density, 0xFFFAFAFA.toInt(), selected = false))
-    style.addImage(IMG_PLANE_ALERT, SkyTraceSpriteCache.getPlaneBitmap(density, 0xFFFF4D2E.toInt(), selected = true))
+    style.addImage(
+        IMG_PLANE_WHITE,
+        SkyTraceSpriteCache.getPlaneBitmap(density, if (isDarkTheme) 0xFFFAFAFA.toInt() else 0xFF0F172A.toInt(), selected = false)
+    )
+    style.addImage(
+        IMG_PLANE_SILVER,
+        SkyTraceSpriteCache.getPlaneBitmap(density, if (isDarkTheme) 0xFFD4D4D8.toInt() else 0xFF334155.toInt(), selected = false)
+    )
+    style.addImage(
+        IMG_PLANE_ZINC,
+        SkyTraceSpriteCache.getPlaneBitmap(density, if (isDarkTheme) 0xFFA1A1AA.toInt() else 0xFF64748B.toInt(), selected = false)
+    )
+    style.addImage(
+        IMG_PLANE_GROUND,
+        SkyTraceSpriteCache.getPlaneBitmap(density, if (isDarkTheme) 0xFF71717A.toInt() else 0xFF94A3B8.toInt(), selected = false)
+    )
+    style.addImage(IMG_PLANE_SELECTED, SkyTraceSpriteCache.getPlaneBitmap(density, accentColorInt, selected = true))
+    style.addImage(
+        IMG_PLANE_SPEC_LOW,
+        SkyTraceSpriteCache.getPlaneBitmap(density, if (isDarkTheme) 0xFF38BDF8.toInt() else 0xFF0284C7.toInt(), selected = false)
+    )
+    style.addImage(
+        IMG_PLANE_SPEC_MID,
+        SkyTraceSpriteCache.getPlaneBitmap(density, if (isDarkTheme) 0xFFA78BFA.toInt() else 0xFF7C3AED.toInt(), selected = false)
+    )
+    style.addImage(
+        IMG_PLANE_SPEC_HIGH,
+        SkyTraceSpriteCache.getPlaneBitmap(density, if (isDarkTheme) 0xFFFAFAFA.toInt() else 0xFF0F172A.toInt(), selected = false)
+    )
+    style.addImage(IMG_PLANE_ALERT, SkyTraceSpriteCache.getPlaneBitmap(density, accentColorInt, selected = true))
 
     // 1. Distance Rings + Overhead Watch Ring
     style.addSource(GeoJsonSource(SRC_RINGS))
     style.addLayer(
         LineLayer(LYR_RINGS, SRC_RINGS).withProperties(
-            PropertyFactory.lineColor("#343744"),
+            PropertyFactory.lineColor(ringHex),
             PropertyFactory.lineWidth(1.0f),
             PropertyFactory.lineDasharray(arrayOf(4f, 4f)),
-            PropertyFactory.lineOpacity(0.75f)
+            PropertyFactory.lineOpacity(if (isDarkTheme) 0.75f else 0.5f)
         )
     )
     style.addSource(GeoJsonSource(SRC_WATCH_RING))
     style.addLayer(
         LineLayer(LYR_WATCH_RING, SRC_WATCH_RING).withProperties(
-            PropertyFactory.lineColor("#FF4D2E"),
+            PropertyFactory.lineColor(accentHex),
             PropertyFactory.lineWidth(1.3f),
             PropertyFactory.lineDasharray(arrayOf(5f, 3f)),
             PropertyFactory.lineOpacity(0.65f)
@@ -753,7 +801,7 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
             PropertyFactory.circleRadius(
                 Expression.match(Expression.get("major"), Expression.literal(1), Expression.literal(4.5f), Expression.literal(3.4f))
             ),
-            PropertyFactory.circleColor("#09090B"),
+            PropertyFactory.circleColor(fillContrastHex),
             PropertyFactory.circleStrokeWidth(1.5f),
             PropertyFactory.circleStrokeColor(Expression.get("strokeColor"))
         ).apply {
@@ -768,7 +816,7 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
             PropertyFactory.textOffset(arrayOf(0.9f, 0f)),
             PropertyFactory.textAnchor(Property.TEXT_ANCHOR_LEFT),
             PropertyFactory.textColor(Expression.get("labelColor")),
-            PropertyFactory.textHaloColor("#09090B"),
+            PropertyFactory.textHaloColor(haloHex),
             PropertyFactory.textHaloWidth(1.4f),
             PropertyFactory.textOptional(true)
         ).apply {
@@ -780,9 +828,9 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
     style.addSource(GeoJsonSource(SRC_ROUTE_ARC))
     style.addLayer(
         LineLayer(LYR_ROUTE_ARC, SRC_ROUTE_ARC).withProperties(
-            PropertyFactory.lineColor("#FAFAFA"),
+            PropertyFactory.lineColor(primaryHex),
             PropertyFactory.lineWidth(1.6f),
-            PropertyFactory.lineOpacity(0.55f),
+            PropertyFactory.lineOpacity(0.58f),
             PropertyFactory.lineDasharray(arrayOf(5f, 4f)),
             PropertyFactory.visibility(Property.NONE)
         )
@@ -791,8 +839,8 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
     style.addLayer(
         CircleLayer(LYR_ROUTE_ENDPOINTS, SRC_ROUTE_ENDPOINTS).withProperties(
             PropertyFactory.circleRadius(5.0f),
-            PropertyFactory.circleColor("#09090B"),
-            PropertyFactory.circleStrokeColor("#FAFAFA"),
+            PropertyFactory.circleColor(fillContrastHex),
+            PropertyFactory.circleStrokeColor(primaryHex),
             PropertyFactory.circleStrokeWidth(1.6f),
             PropertyFactory.visibility(Property.NONE)
         )
@@ -804,8 +852,8 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
             PropertyFactory.textSize(10.5f),
             PropertyFactory.textOffset(arrayOf(0f, -1.2f)),
             PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
-            PropertyFactory.textColor("#FAFAFA"),
-            PropertyFactory.textHaloColor("#09090B"),
+            PropertyFactory.textColor(primaryHex),
+            PropertyFactory.textHaloColor(haloHex),
             PropertyFactory.textHaloWidth(1.6f),
             PropertyFactory.textAllowOverlap(true),
             PropertyFactory.visibility(Property.NONE)
@@ -816,7 +864,7 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
     style.addSource(GeoJsonSource(SRC_TRAIL_PAST))
     style.addLayer(
         LineLayer(LYR_TRAIL_PAST, SRC_TRAIL_PAST).withProperties(
-            PropertyFactory.lineColor("#FF4D2E"),
+            PropertyFactory.lineColor(accentHex),
             PropertyFactory.lineWidth(2.2f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND)
         )
@@ -824,7 +872,7 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
     style.addSource(GeoJsonSource(SRC_TRAIL_FWD))
     style.addLayer(
         LineLayer(LYR_TRAIL_FWD, SRC_TRAIL_FWD).withProperties(
-            PropertyFactory.lineColor("#FF4D2E"),
+            PropertyFactory.lineColor(accentHex),
             PropertyFactory.lineWidth(1.4f),
             PropertyFactory.lineOpacity(0.55f),
             PropertyFactory.lineDasharray(arrayOf(4f, 4f))
@@ -835,7 +883,7 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
     style.addSource(GeoJsonSource(SRC_MEASURE))
     style.addLayer(
         LineLayer(LYR_MEASURE_LINE, SRC_MEASURE).withProperties(
-            PropertyFactory.lineColor("#FAFAFA"),
+            PropertyFactory.lineColor(primaryHex),
             PropertyFactory.lineWidth(1.8f),
             PropertyFactory.lineDasharray(arrayOf(4f, 3f))
         )
@@ -844,8 +892,8 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
     style.addLayer(
         CircleLayer(LYR_MEASURE_PTS, SRC_MEASURE_PTS).withProperties(
             PropertyFactory.circleRadius(5.5f),
-            PropertyFactory.circleColor("#FF4D2E"),
-            PropertyFactory.circleStrokeColor("#FAFAFA"),
+            PropertyFactory.circleColor(accentHex),
+            PropertyFactory.circleStrokeColor(fillContrastHex),
             PropertyFactory.circleStrokeWidth(1.5f)
         )
     )
@@ -864,9 +912,9 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
         CircleLayer(LYR_CLUSTERS_CIRCLE, SRC_AIRCRAFT)
             .withFilter(Expression.has("point_count"))
             .withProperties(
-                PropertyFactory.circleColor("#16161A"),
+                PropertyFactory.circleColor(clusterFillHex),
                 PropertyFactory.circleRadius(14f),
-                PropertyFactory.circleStrokeColor("#FAFAFA"),
+                PropertyFactory.circleStrokeColor(primaryHex),
                 PropertyFactory.circleStrokeWidth(1.25f)
             )
     )
@@ -877,7 +925,7 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
                 PropertyFactory.textField(Expression.toString(Expression.get("point_count"))),
                 PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
                 PropertyFactory.textSize(10.5f),
-                PropertyFactory.textColor("#FAFAFA"),
+                PropertyFactory.textColor(primaryHex),
                 PropertyFactory.textAllowOverlap(true),
                 PropertyFactory.textIgnorePlacement(true)
             )
@@ -903,8 +951,8 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
                 PropertyFactory.textSize(9.5f),
                 PropertyFactory.textOffset(arrayOf(1.1f, 0f)),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_LEFT),
-                PropertyFactory.textColor("#A1A1AA"),
-                PropertyFactory.textHaloColor("#09090B"),
+                PropertyFactory.textColor(secondaryLabelHex),
+                PropertyFactory.textHaloColor(haloHex),
                 PropertyFactory.textHaloWidth(1.3f),
                 PropertyFactory.textOptional(true)
             ).apply {
@@ -932,8 +980,8 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
             PropertyFactory.textSize(9.5f),
             PropertyFactory.textOffset(arrayOf(1.1f, 0f)),
             PropertyFactory.textAnchor(Property.TEXT_ANCHOR_LEFT),
-            PropertyFactory.textColor("#A1A1AA"),
-            PropertyFactory.textHaloColor("#09090B"),
+            PropertyFactory.textColor(secondaryLabelHex),
+            PropertyFactory.textHaloColor(haloHex),
             PropertyFactory.textHaloWidth(1.3f),
             PropertyFactory.textOptional(true),
             PropertyFactory.visibility(Property.NONE)
@@ -957,8 +1005,8 @@ private fun setupSkyTraceOverlayLayers(style: Style, density: Float) {
             PropertyFactory.textSize(10.5f),
             PropertyFactory.textOffset(arrayOf(1.6f, 0f)),
             PropertyFactory.textAnchor(Property.TEXT_ANCHOR_LEFT),
-            PropertyFactory.textColor("#FAFAFA"),
-            PropertyFactory.textHaloColor("#09090B"),
+            PropertyFactory.textColor(primaryHex),
+            PropertyFactory.textHaloColor(haloHex),
             PropertyFactory.textHaloWidth(1.8f),
             PropertyFactory.textAllowOverlap(true)
         )

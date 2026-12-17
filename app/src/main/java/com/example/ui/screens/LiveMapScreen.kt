@@ -113,16 +113,8 @@ import com.example.ui.map.CameraCommand
 import com.example.ui.map.LatLon
 import com.example.ui.map.MapCameraState
 import com.example.ui.map.MapLibreRadarMap
-import com.example.ui.theme.OnPrimaryObsidian
-import com.example.ui.theme.OnSurfaceVariantZinc
-import com.example.ui.theme.OutlineSilver
-import com.example.ui.theme.OutlineVariantBorder
-import com.example.ui.theme.PrimaryWhite
-import com.example.ui.theme.SignalOrange
+import com.example.ui.theme.LocalSkyTraceRadarColors
 import com.example.ui.theme.SkyTraceMonoStyles
-import com.example.ui.theme.SurfaceContainer
-import com.example.ui.theme.SurfaceContainerHigh
-import com.example.ui.theme.SurfaceContainerHighest
 
 @Composable
 fun LiveMapScreen(
@@ -261,8 +253,8 @@ fun LiveMapScreen(
                     .align(Alignment.BottomStart)
                     .padding(10.dp),
                 shape = RoundedCornerShape(10.dp),
-                color = SurfaceContainer.copy(alpha = 0.88f),
-                border = BorderStroke(1.dp, OutlineVariantBorder)
+                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -281,14 +273,14 @@ fun LiveMapScreen(
                                 )
                             } · ${UnitFormatters.formatSpeed(tracked.velocityMps, preferences.speedUnit)}",
                             style = SkyTraceMonoStyles.MonoSmall,
-                            color = PrimaryWhite,
+                            color = MaterialTheme.colorScheme.primary,
                             maxLines = 1
                         )
                     } else {
                         Text(
                             text = "FLIGHTTRACKER RADAR · ${aircraftList.size} TRACKED",
                             style = SkyTraceMonoStyles.MonoSmall,
-                            color = PrimaryWhite,
+                            color = MaterialTheme.colorScheme.primary,
                             maxLines = 1
                         )
                     }
@@ -316,7 +308,7 @@ fun LiveMapScreen(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
                 placeholder = "Search callsign or airport",
-                containerColor = SurfaceContainer.copy(alpha = 0.88f),
+                containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
                 onSubmit = onOpenSearchScreen,
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -330,7 +322,7 @@ fun LiveMapScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
                                     contentDescription = "Clear search",
-                                    tint = OnSurfaceVariantZinc,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -344,7 +336,11 @@ fun LiveMapScreen(
                             Icon(
                                 imageVector = Icons.Outlined.Tune,
                                 contentDescription = "Toggle traffic filters",
-                                tint = if (showFilterStrip || trafficFilter != TrafficFilter.ALL) SignalOrange else OnSurfaceVariantZinc,
+                                tint = if (showFilterStrip || trafficFilter != TrafficFilter.ALL) {
+                                    MaterialTheme.colorScheme.secondary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -370,7 +366,7 @@ fun LiveMapScreen(
                             label = filter.label,
                             selected = filter == trafficFilter,
                             compact = true,
-                            containerColor = SurfaceContainer.copy(alpha = 0.88f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
                             onClick = { onTrafficFilterChange(filter) },
                             testTag = "traffic_filter_${filter.name}"
                         )
@@ -395,8 +391,8 @@ fun LiveMapScreen(
                         Surface(
                             modifier = Modifier.minimumInteractiveComponentSize(),
                             shape = RoundedCornerShape(999.dp),
-                            color = SurfaceContainer.copy(alpha = 0.90f),
-                            border = BorderStroke(0.8.dp, PrimaryWhite.copy(alpha = 0.7f)),
+                            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
                             onClick = { onTrafficFilterChange(TrafficFilter.ALL) }
                         ) {
                             Row(
@@ -407,12 +403,12 @@ fun LiveMapScreen(
                                 Text(
                                     text = trafficFilter.label,
                                     style = SkyTraceMonoStyles.MonoSmall,
-                                    color = PrimaryWhite
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
                                     contentDescription = "Clear traffic filter",
-                                    tint = OnSurfaceVariantZinc,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(12.dp)
                                 )
                             }
@@ -434,8 +430,8 @@ fun LiveMapScreen(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = SurfaceContainer.copy(alpha = 0.92f),
-                            border = BorderStroke(1.dp, SignalOrange),
+                            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
                             onClick = onResumeFollow,
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
@@ -449,13 +445,13 @@ fun LiveMapScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.CenterFocusStrong,
                                     contentDescription = "Resume follow",
-                                    tint = SignalOrange,
+                                    tint = MaterialTheme.colorScheme.secondary,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
                                     text = "RESUME",
                                     style = SkyTraceMonoStyles.MonoSmall,
-                                    color = PrimaryWhite
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -471,8 +467,8 @@ fun LiveMapScreen(
                             Surface(
                                 modifier = Modifier.minimumInteractiveComponentSize(),
                                 shape = RoundedCornerShape(999.dp),
-                                color = SurfaceContainer.copy(alpha = 0.92f),
-                                border = BorderStroke(0.8.dp, SignalOrange.copy(alpha = 0.7f)),
+                                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
+                                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f)),
                                 onClick = { onSelectAircraftIcao(topAlert.icao24) }
                             ) {
                                 Row(
@@ -483,13 +479,13 @@ fun LiveMapScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.WarningAmber,
                                         contentDescription = "Airspace alert",
-                                        tint = SignalOrange,
+                                        tint = MaterialTheme.colorScheme.secondary,
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Text(
                                         text = "${airspaceAlerts.size} ALERT${if (airspaceAlerts.size > 1) "S" else ""}",
                                         style = SkyTraceMonoStyles.MonoSmall,
-                                        color = PrimaryWhite
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
@@ -550,8 +546,8 @@ fun LiveMapScreen(
                 Surface(
                     modifier = Modifier.width(196.dp),
                     shape = RoundedCornerShape(14.dp),
-                    color = SurfaceContainer.copy(alpha = 0.96f),
-                    border = BorderStroke(0.6.dp, OutlineVariantBorder)
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
+                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
@@ -565,7 +561,7 @@ fun LiveMapScreen(
                             Text(
                                 text = "LAYERS",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = OutlineSilver,
+                                color = MaterialTheme.colorScheme.outline,
                                 modifier = Modifier.padding(start = 4.dp)
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
@@ -580,7 +576,7 @@ fun LiveMapScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.Remove,
                                         contentDescription = "Zoom out",
-                                        tint = PrimaryWhite,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -595,7 +591,7 @@ fun LiveMapScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.Add,
                                         contentDescription = "Zoom in",
-                                        tint = PrimaryWhite,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -643,13 +639,14 @@ fun LiveMapScreen(
                             onCheckedChange = onToggleOverheadWatch,
                             testTag = "layer_watch_checkbox"
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            val accent = MaterialTheme.colorScheme.secondary
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
@@ -657,10 +654,10 @@ fun LiveMapScreen(
                                     .height(38.dp)
                                     .testTag("track_up_button"),
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (preferences.trackUpEnabled) SignalOrange.copy(alpha = 0.16f) else SurfaceContainerHigh,
+                                color = if (preferences.trackUpEnabled) accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 border = BorderStroke(
                                     0.8.dp,
-                                    if (preferences.trackUpEnabled) SignalOrange else OutlineVariantBorder
+                                    if (preferences.trackUpEnabled) accent else MaterialTheme.colorScheme.outlineVariant
                                 ),
                                 onClick = onToggleTrackUp
                             ) {
@@ -672,7 +669,7 @@ fun LiveMapScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.Explore,
                                         contentDescription = "Toggle Track-Up",
-                                        tint = if (preferences.trackUpEnabled) SignalOrange else PrimaryWhite,
+                                        tint = if (preferences.trackUpEnabled) accent else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier
                                             .size(15.dp)
                                             .graphicsLayer { rotationZ = -mapBearingDeg.toFloat() }
@@ -681,7 +678,7 @@ fun LiveMapScreen(
                                     Text(
                                         text = "Track-Up",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (preferences.trackUpEnabled) SignalOrange else PrimaryWhite,
+                                        color = if (preferences.trackUpEnabled) accent else MaterialTheme.colorScheme.primary,
                                         maxLines = 1
                                     )
                                 }
@@ -693,10 +690,10 @@ fun LiveMapScreen(
                                     .height(38.dp)
                                     .testTag("measure_tool_button"),
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (measureMode) SignalOrange.copy(alpha = 0.16f) else SurfaceContainerHigh,
+                                color = if (measureMode) accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 border = BorderStroke(
                                     0.8.dp,
-                                    if (measureMode) SignalOrange else OutlineVariantBorder
+                                    if (measureMode) accent else MaterialTheme.colorScheme.outlineVariant
                                 ),
                                 onClick = {
                                     onToggleMeasureMode()
@@ -711,14 +708,14 @@ fun LiveMapScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.Straighten,
                                         contentDescription = "Measure distance",
-                                        tint = if (measureMode) SignalOrange else PrimaryWhite,
+                                        tint = if (measureMode) accent else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(modifier = Modifier.width(5.dp))
                                     Text(
                                         text = "Measure",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (measureMode) SignalOrange else PrimaryWhite,
+                                        color = if (measureMode) accent else MaterialTheme.colorScheme.primary,
                                         maxLines = 1
                                     )
                                 }
@@ -728,19 +725,20 @@ fun LiveMapScreen(
                 }
             }
 
+            val accent = MaterialTheme.colorScheme.secondary
             val layersTint by animateColorAsState(
-                targetValue = if (showLayersPopover || measureMode || preferences.trackUpEnabled) SignalOrange else PrimaryWhite,
+                targetValue = if (showLayersPopover || measureMode || preferences.trackUpEnabled) accent else MaterialTheme.colorScheme.primary,
                 animationSpec = tween(160),
                 label = "layers_tint"
             )
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = SurfaceContainer.copy(alpha = 0.90f),
+                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
                 border = BorderStroke(
                     0.8.dp,
                     if (showLayersPopover || measureMode || preferences.trackUpEnabled) {
-                        SignalOrange.copy(alpha = 0.6f)
-                    } else OutlineVariantBorder
+                        accent.copy(alpha = 0.6f)
+                    } else MaterialTheme.colorScheme.outlineVariant
                 )
             ) {
                 Column(modifier = Modifier.animateContentSize()) {
@@ -773,14 +771,14 @@ fun LiveMapScreen(
                         Icon(
                             imageVector = Icons.Outlined.MyLocation,
                             contentDescription = "Center on my location",
-                            tint = PrimaryWhite,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(19.dp)
                         )
                     }
                     HorizontalDivider(
                         modifier = Modifier.width(48.dp),
                         thickness = 0.5.dp,
-                        color = OutlineVariantBorder
+                        color = MaterialTheme.colorScheme.outlineVariant
                     )
                     Box(
                         modifier = Modifier
@@ -800,7 +798,7 @@ fun LiveMapScreen(
                         HorizontalDivider(
                             modifier = Modifier.width(48.dp),
                             thickness = 0.5.dp,
-                            color = OutlineVariantBorder
+                            color = MaterialTheme.colorScheme.outlineVariant
                         )
                         Box(
                             modifier = Modifier
@@ -812,7 +810,7 @@ fun LiveMapScreen(
                             Icon(
                                 imageVector = Icons.Outlined.PictureInPictureAlt,
                                 contentDescription = "Picture in picture",
-                                tint = PrimaryWhite,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -882,8 +880,8 @@ private fun MeasureTelemetryCard(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = SurfaceContainer.copy(alpha = 0.95f),
-        border = BorderStroke(1.dp, SignalOrange.copy(alpha = 0.7f))
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f))
     ) {
         Row(
             modifier = Modifier
@@ -900,7 +898,7 @@ private fun MeasureTelemetryCard(
                         "Point A set · Tap Point B for great-circle bearing"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = PrimaryWhite,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
             } else {
@@ -914,7 +912,7 @@ private fun MeasureTelemetryCard(
                         text = "${UnitFormatters.formatDistance(distNm, preferences.distanceUnit)} · BRG ${UnitFormatters.formatHeading(bearing)}" +
                             if (ete != "—") " · ETE $ete" else "",
                         style = SkyTraceMonoStyles.MonoSmall,
-                        color = PrimaryWhite
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         text = if (selectedAircraft != null && ete != "—") {
@@ -923,7 +921,7 @@ private fun MeasureTelemetryCard(
                             "Great-circle vector · Tap map to reset"
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = OnSurfaceVariantZinc
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -934,7 +932,7 @@ private fun MeasureTelemetryCard(
                 Icon(
                     imageVector = Icons.Outlined.Close,
                     contentDescription = "Close measure tool",
-                    tint = OnSurfaceVariantZinc,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -955,8 +953,8 @@ private fun MapAirportQuickCard(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = SurfaceContainer.copy(alpha = 0.96f),
-        border = BorderStroke(0.6.dp, OutlineVariantBorder),
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
+        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("map_airport_quick_card")
@@ -978,20 +976,20 @@ private fun MapAirportQuickCard(
                         Text(
                             text = if (airport.iata.isNotBlank()) "${airport.iata} / ${airport.icao}" else airport.icao,
                             style = MaterialTheme.typography.titleLarge,
-                            color = PrimaryWhite
+                            color = MaterialTheme.colorScheme.primary
                         )
                         metar?.flightCategory?.let { cat ->
                             Text(
                                 text = cat.uppercase(),
                                 style = SkyTraceMonoStyles.MonoSmall,
-                                color = SignalOrange
+                                color = MaterialTheme.colorScheme.secondary
                             )
                         }
                     }
                     Text(
                         text = "${airport.city} · $nearbyFlights live",
                         style = MaterialTheme.typography.bodySmall,
-                        color = OnSurfaceVariantZinc,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1001,7 +999,7 @@ private fun MapAirportQuickCard(
                         Icon(
                             imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                             contentDescription = "Save airport",
-                            tint = PrimaryWhite,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1009,7 +1007,7 @@ private fun MapAirportQuickCard(
                         Icon(
                             imageVector = Icons.Outlined.Close,
                             contentDescription = "Dismiss airport card",
-                            tint = OnSurfaceVariantZinc,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1027,7 +1025,7 @@ private fun MapAirportQuickCard(
                     Text(
                         text = summary,
                         style = SkyTraceMonoStyles.MonoSmall,
-                        color = OnSurfaceVariantZinc
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -1044,12 +1042,12 @@ private fun MapAirportQuickCard(
                         .minimumInteractiveComponentSize()
                         .height(42.dp),
                     shape = RoundedCornerShape(10.dp),
-                    color = SurfaceContainerHigh,
-                    border = BorderStroke(0.6.dp, OutlineVariantBorder),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
                     onClick = onZoomRunways
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text("Runways", style = MaterialTheme.typography.labelLarge, color = PrimaryWhite)
+                        Text("Runways", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                 }
                 PrimaryActionButton(
@@ -1066,12 +1064,13 @@ private fun MapAirportQuickCard(
 
 @Composable
 fun FlightCategoryPill(category: String) {
+    val radarColors = LocalSkyTraceRadarColors.current
     val color = when (category.uppercase()) {
-        "VFR" -> Color(0xFF22C55E)
-        "MVFR" -> Color(0xFF38BDF8)
-        "IFR" -> SignalOrange
-        "LIFR" -> Color(0xFFF43F5E)
-        else -> OutlineSilver
+        "VFR" -> radarColors.vfrGreen
+        "MVFR" -> radarColors.mvfrBlue
+        "IFR" -> radarColors.signalAccent
+        "LIFR" -> radarColors.lifrRed
+        else -> MaterialTheme.colorScheme.outline
     }
     Box(
         modifier = Modifier
@@ -1092,24 +1091,25 @@ private fun FeedStatusChip(
     isFollowing: Boolean,
     onRefreshClick: () -> Unit
 ) {
+    val accent = MaterialTheme.colorScheme.secondary
     val (text, dotColor, showRefresh) = when (feedStatus) {
-        is FeedStatus.Loading -> Triple("SYNCING OPENSKY…", OutlineSilver, false)
+        is FeedStatus.Loading -> Triple("SYNCING OPENSKY…", MaterialTheme.colorScheme.outline, false)
         is FeedStatus.Live -> Triple(
             if (isFollowing) "FOLLOWING · ${feedStatus.aircraftCount} LIVE" else "${feedStatus.aircraftCount} LIVE",
-            SignalOrange,
+            accent,
             false
         )
         is FeedStatus.RateLimited -> Triple(
             "RATE LIMITED · ${feedStatus.retryAfterSec}s",
-            OutlineSilver,
+            MaterialTheme.colorScheme.outline,
             false
         )
         is FeedStatus.OfflineCached -> Triple(
             "CACHED · ${feedStatus.cachedCount}",
-            OnSurfaceVariantZinc,
+            MaterialTheme.colorScheme.onSurfaceVariant,
             true
         )
-        is FeedStatus.Error -> Triple("OFFLINE · TAP TO RETRY", SignalOrange, true)
+        is FeedStatus.Error -> Triple("OFFLINE · TAP TO RETRY", accent, true)
     }
 
     val animatedDotColor by animateColorAsState(
@@ -1121,8 +1121,8 @@ private fun FeedStatusChip(
     Surface(
         modifier = Modifier.minimumInteractiveComponentSize(),
         shape = RoundedCornerShape(999.dp),
-        color = SurfaceContainer.copy(alpha = 0.92f),
-        border = BorderStroke(1.dp, OutlineVariantBorder),
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         onClick = { if (showRefresh) onRefreshClick() }
     ) {
         Row(
@@ -1141,13 +1141,13 @@ private fun FeedStatusChip(
             Text(
                 text = text,
                 style = SkyTraceMonoStyles.MonoSmall,
-                color = PrimaryWhite
+                color = MaterialTheme.colorScheme.primary
             )
             if (showRefresh) {
                 Icon(
                     imageVector = Icons.Outlined.Refresh,
                     contentDescription = "Refresh radar feed",
-                    tint = OnSurfaceVariantZinc,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(13.dp)
                 )
             }
@@ -1163,7 +1163,7 @@ private fun LayerCheckboxRow(
     testTag: String
 ) {
     val dotColor by animateColorAsState(
-        targetValue = if (checked) SignalOrange else OutlineVariantBorder,
+        targetValue = if (checked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant,
         animationSpec = tween(140),
         label = "layer_dot"
     )
@@ -1180,7 +1180,7 @@ private fun LayerCheckboxRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = if (checked) PrimaryWhite else OnSurfaceVariantZinc
+            color = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
         )
         Box(
             modifier = Modifier
@@ -1215,11 +1215,12 @@ private fun SelectedAircraftSummaryCard(
         val flightTag = route.flightNumberIata?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
         "$orig → $dest$flightTag"
     } else null
+    val accent = MaterialTheme.colorScheme.secondary
     val borderColor by animateColorAsState(
         targetValue = when {
-            aircraft.isEmergencySquawk -> SignalOrange
-            isFollowing -> SignalOrange.copy(alpha = 0.6f)
-            else -> OutlineVariantBorder
+            aircraft.isEmergencySquawk -> accent
+            isFollowing -> accent.copy(alpha = 0.6f)
+            else -> MaterialTheme.colorScheme.outlineVariant
         },
         animationSpec = tween(200),
         label = "summary_border"
@@ -1231,7 +1232,7 @@ private fun SelectedAircraftSummaryCard(
             .animateContentSize(animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
             .testTag("selected_aircraft_panel"),
         shape = RoundedCornerShape(14.dp),
-        color = SurfaceContainer.copy(alpha = 0.96f),
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
         border = BorderStroke(0.6.dp, borderColor)
     ) {
         Column(
@@ -1260,7 +1261,7 @@ private fun SelectedAircraftSummaryCard(
                             Text(
                                 text = aircraft.displayCallsign,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = PrimaryWhite,
+                                color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1268,7 +1269,7 @@ private fun SelectedAircraftSummaryCard(
                                 Text(
                                     text = "SQ ${aircraft.squawk}",
                                     style = SkyTraceMonoStyles.MonoSmall,
-                                    color = SignalOrange
+                                    color = accent
                                 )
                             }
                         }
@@ -1276,7 +1277,7 @@ private fun SelectedAircraftSummaryCard(
                             Text(
                                 text = routeLine,
                                 style = SkyTraceMonoStyles.MonoSmall,
-                                color = SignalOrange,
+                                color = accent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1285,7 +1286,7 @@ private fun SelectedAircraftSummaryCard(
                             Text(
                                 text = metaLine,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = OnSurfaceVariantZinc,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1303,7 +1304,7 @@ private fun SelectedAircraftSummaryCard(
                         Icon(
                             imageVector = Icons.Outlined.CenterFocusStrong,
                             contentDescription = if (isFollowing) "Stop following aircraft" else "Follow aircraft",
-                            tint = if (isFollowing) SignalOrange else OnSurfaceVariantZinc,
+                            tint = if (isFollowing) accent else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1322,7 +1323,7 @@ private fun SelectedAircraftSummaryCard(
                         Icon(
                             imageVector = Icons.Outlined.Close,
                             contentDescription = "Close aircraft card",
-                            tint = OnSurfaceVariantZinc,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -1338,14 +1339,14 @@ private fun SelectedAircraftSummaryCard(
                     modifier = Modifier.padding(end = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("ALT", style = MaterialTheme.typography.labelSmall, color = OutlineSilver)
+                            Text("ALT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                             Text(
                                 text = UnitFormatters.formatAltitude(
                                     aircraft.effectiveAltitudeMeters,
@@ -1353,23 +1354,23 @@ private fun SelectedAircraftSummaryCard(
                                     aircraft.onGround
                                 ),
                                 style = SkyTraceMonoStyles.MonoSmall,
-                                color = PrimaryWhite
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("SPD", style = MaterialTheme.typography.labelSmall, color = OutlineSilver)
+                            Text("SPD", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                             Text(
                                 text = UnitFormatters.formatSpeed(aircraft.velocityMps, preferences.speedUnit),
                                 style = SkyTraceMonoStyles.MonoSmall,
-                                color = PrimaryWhite
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("HDG", style = MaterialTheme.typography.labelSmall, color = OutlineSilver)
+                            Text("HDG", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                             Text(
                                 text = UnitFormatters.formatHeadingShort(aircraft.trueTrackDeg),
                                 style = SkyTraceMonoStyles.MonoSmall,
-                                color = PrimaryWhite
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }

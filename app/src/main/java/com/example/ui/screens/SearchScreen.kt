@@ -51,14 +51,7 @@ import com.example.ui.components.LiveSignalDot
 import com.example.ui.components.MinimalTabStrip
 import com.example.ui.components.SkyTraceSearchField
 import com.example.ui.map.LatLon
-import com.example.ui.theme.BackgroundObsidian
-import com.example.ui.theme.OnSurfaceVariantZinc
-import com.example.ui.theme.OutlineSilver
-import com.example.ui.theme.OutlineVariantBorder
-import com.example.ui.theme.PrimaryWhite
-import com.example.ui.theme.SignalOrange
 import com.example.ui.theme.SkyTraceMonoStyles
-import com.example.ui.theme.SurfaceContainer
 
 private enum class SearchCategoryFilter(val label: String) {
     ALL("All"),
@@ -163,7 +156,7 @@ fun SearchScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BackgroundObsidian)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         // COMPACT HEADER & SEARCH INPUT
         Column(
@@ -188,7 +181,7 @@ fun SearchScreen(
                             Icon(
                                 imageVector = Icons.Outlined.Close,
                                 contentDescription = "Clear search",
-                                tint = OnSurfaceVariantZinc,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -203,7 +196,7 @@ fun SearchScreen(
                 onSelect = { activeFilter = it }
             )
         }
-        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -230,8 +223,8 @@ fun SearchScreen(
                             .fillMaxWidth()
                             .testTag("overhead_flight_card"),
                         shape = RoundedCornerShape(14.dp),
-                        color = SurfaceContainer,
-                        border = BorderStroke(0.8.dp, SignalOrange.copy(alpha = 0.45f)),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)),
                         onClick = { onSelectAircraft(closestOverhead) }
                     ) {
                         Column(
@@ -251,13 +244,13 @@ fun SearchScreen(
                                     Text(
                                         text = "OVERHEAD NOW",
                                         style = SkyTraceMonoStyles.MonoSmall,
-                                        color = SignalOrange
+                                        color = MaterialTheme.colorScheme.secondary
                                     )
                                 }
                                 Text(
                                     text = UnitFormatters.formatDistance(distNm, preferences.distanceUnit),
                                     style = SkyTraceMonoStyles.MonoSmall,
-                                    color = OnSurfaceVariantZinc
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
 
@@ -269,7 +262,7 @@ fun SearchScreen(
                                 Text(
                                     text = closestOverhead.displayCallsign,
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = PrimaryWhite,
+                                    color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
@@ -281,7 +274,7 @@ fun SearchScreen(
                                         closestOverhead.onGround
                                     ),
                                     style = SkyTraceMonoStyles.MonoMedium,
-                                    color = PrimaryWhite
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
 
@@ -293,7 +286,7 @@ fun SearchScreen(
                                 Text(
                                     text = sub,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = OnSurfaceVariantZinc,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier
@@ -303,7 +296,7 @@ fun SearchScreen(
                                 Text(
                                     text = "${UnitFormatters.formatSpeed(closestOverhead.velocityMps, preferences.speedUnit)} · ${UnitFormatters.formatHeadingShort(closestOverhead.trueTrackDeg)}",
                                     style = SkyTraceMonoStyles.MonoSmall,
-                                    color = OnSurfaceVariantZinc
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -323,12 +316,12 @@ fun SearchScreen(
                             Text(
                                 text = "RECENT",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = OutlineSilver
+                                color = MaterialTheme.colorScheme.outline
                             )
                             Text(
                                 text = "Clear",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = OnSurfaceVariantZinc,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .clickable(onClick = onClearRecentSearches)
@@ -344,14 +337,14 @@ fun SearchScreen(
                                 Surface(
                                     modifier = Modifier.minimumInteractiveComponentSize(),
                                     shape = RoundedCornerShape(999.dp),
-                                    color = BackgroundObsidian,
-                                    border = BorderStroke(0.5.dp, OutlineVariantBorder),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
                                     onClick = { onQueryChange(item.query) }
                                 ) {
                                     Text(
                                         text = item.query,
                                         style = SkyTraceMonoStyles.MonoSmall,
-                                        color = PrimaryWhite,
+                                        color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }
@@ -365,7 +358,7 @@ fun SearchScreen(
                 Text(
                     text = "RESULTS",
                     style = MaterialTheme.typography.labelMedium,
-                    color = OutlineSilver
+                    color = MaterialTheme.colorScheme.outline
                 )
             }
 
@@ -409,13 +402,13 @@ fun SearchScreen(
                         Icon(
                             imageVector = Icons.Outlined.Flight,
                             contentDescription = null,
-                            tint = OnSurfaceVariantZinc,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(22.dp)
                         )
                         Text(
                             text = "No results",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = OnSurfaceVariantZinc
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -463,7 +456,7 @@ private fun SearchFlightRow(
                     Text(
                         text = aircraft.displayCallsign,
                         style = MaterialTheme.typography.titleMedium,
-                        color = PrimaryWhite,
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -471,14 +464,14 @@ private fun SearchFlightRow(
                         Text(
                             text = "SQ ${aircraft.squawk}",
                             style = SkyTraceMonoStyles.MonoSmall,
-                            color = SignalOrange
+                            color = MaterialTheme.colorScheme.secondary
                         )
                     }
                 }
                 Text(
                     text = subLine,
                     style = MaterialTheme.typography.bodySmall,
-                    color = OnSurfaceVariantZinc,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -490,10 +483,10 @@ private fun SearchFlightRow(
                     aircraft.onGround
                 ),
                 style = SkyTraceMonoStyles.MonoSmall,
-                color = PrimaryWhite
+                color = MaterialTheme.colorScheme.primary
             )
         }
-        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -527,14 +520,14 @@ private fun SearchAirportRow(
                 Text(
                     text = "$codeLabel · ${airport.city}",
                     style = MaterialTheme.typography.titleMedium,
-                    color = PrimaryWhite,
+                    color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = if (airport.name.isNotBlank()) "${airport.name} · ${airport.country}" else airport.country,
                     style = MaterialTheme.typography.bodySmall,
-                    color = OnSurfaceVariantZinc,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -542,9 +535,9 @@ private fun SearchAirportRow(
             Text(
                 text = "$nearbyFlights live",
                 style = SkyTraceMonoStyles.MonoSmall,
-                color = OnSurfaceVariantZinc
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        HorizontalDivider(thickness = 0.5.dp, color = OutlineVariantBorder)
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
