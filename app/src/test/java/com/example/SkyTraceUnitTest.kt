@@ -3,16 +3,22 @@ package com.example
 import com.example.data.remote.AviationParsers
 import com.example.data.remote.OpenSkyParser
 import com.example.data.repository.AircraftInterpolator
+import com.example.domain.model.AircraftCategory
+import com.example.domain.model.AircraftClassifier
+import com.example.domain.model.AircraftMetadata
 import com.example.domain.model.AircraftState
+import com.example.domain.model.Airport
 import com.example.domain.model.AltitudeUnit
 import com.example.domain.model.DataFreshness
 import com.example.domain.model.DistanceUnit
+import com.example.domain.model.FlightAnalyzer
+import com.example.domain.model.FlightAnomalyType
 import com.example.domain.model.SpeedUnit
+import com.example.domain.model.TrackPoint
 import com.example.domain.model.UnitFormatters
 import com.example.ui.map.MercatorProjection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -94,6 +100,110 @@ class SkyTraceUnitTest {
         assertEquals("BAW117", flights[0].callsign)
         assertEquals("EGLL", flights[0].estDepartureAirport)
         assertEquals("KJFK", flights[0].estArrivalAirport)
+    }
+
+    @Test
+    fun `aviation parsers parse taf sigmets and rainviewer latest tile url`() {
+        val tafJson = """
+            [
+              {
+                "icaoId":"EGLL",
+                "rawTAF":"TAF EGLL 141100Z 1412/1518 26015KT 9999 SCT030",
+                "issueTime":1700000000,
+                "fcsts":[
+                  {"timeFrom":1700000000,"timeTo":1700021600,"fcstChange":"TEMPO","wdir":270,"wspd":20,"wgst":32,"visib":"6000","wxString":"-RA"}
+                ]
+              }
+            ]
+        """.trimIndent()
+        val tafs = AviationParsers.parseTafResponse(tafJson)
+        assertEquals(1, tafs.size)
+        assertEquals("EGLL", tafs[0].icaoId)
+        assertEquals(1, tafs[0].periods.size)
+        assertEquals("TEMPO", tafs[0].periods[0].changeIndicator)
+        assertEquals(32, tafs[0].periods[0].windGustKt)
+
+        val sigmetJson = """
+            [
+              {
+                "seriesId":"SIG1",
+                "airSigmetType":"SIGMET",
+                "hazard":"TURB",
+                "severity":"MOD",
+                "rawAirSigmet":"MOD TURB BLW FL360",
+                "validTimeTo":1700010000,
+                "coords":[{"lat":50.0,"lon":-2.0},{"lat":51.0,"lon":0.0},{"lat":50.0,"lon":1.0}]
+              }
+            ]
+        """.trimIndent()
+        val sigmets = AviationParsers.parseSigmetsResponse(sigmetJson)
+        assertEquals(1, sigmets.size)
+        assertEquals("TURB", sigmets[0].hazard)
+        assertEquals(3, sigmets[0].coords.size)
+
+        val rvJson = """
+            {"host":"https://tilecache.rainviewer.com","radar":{"past":[{"time":1700000000,"path":"/v2/radar/1700000000"},{"time":1700000600,"path":"/v2/radar/1700000600"}]}}
+        """.trimIndent()
+        val url = AviationParsers.parseRainViewerLatestTileUrl(rvJson)
+        assertEquals("https://tilecache.rainviewer.com/v2/radar/1700000600/256/{z}/{x}/{y}/2/1_1.png", url)
+    }
+
+    @Test
+    fun `runway wind calculator chooses headwind runway and computes crosswind`() {
+        val result = UnitFormatters.computeRunwayWind(
+            runwayHeadingDeg = 90f,
+            windDirDeg = 300,
+            windSpeedKt = 20
+        )
+        assertNotNull(result)
+        assertEquals("RWY 27", result?.runwayIdent)
+        assertEquals(270, result?.runwayHeadingDeg)
+        assertEquals(17, result?.headwindKt)
+        assertEquals(10, result?.crosswindKt)
+        assertEquals("R", result?.crosswindSide)
+    }
+
+    @Test
+    fun `aircraft classifier and flight analyzer detect categories and anomalies`() {
+        val heavyAc = AircraftState(
+            icao24 = "406a01",
+            callsign = "BAW117",
+            originCountry = "UK",
+            timePositionSec = 100L,
+            lastContactSec = 100L,
+            longitude = -0.45,
+            latitude = 51.47,
+            baroAltitudeMeters = 11000.0,
+            geoAltitudeMeters = null,
+            onGround = false,
+            velocityMps = 250.0,
+            trueTrackDeg = 270.0,
+            verticalRateMps = 0.0,
+            squawk = null
+        )
+        val heavyMeta = AircraftMetadata(icao24 = "406a01", typeCode = "A388")
+        assertEquals(AircraftCategory.HEAVY, AircraftClassifier.classify(heavyAc, heavyMeta))
+
+        val heliMeta = AircraftMetadata(icao24 = "406a02", typeCode = "H145")
+        assertEquals(AircraftCategory.HELI, AircraftClassifier.classify(heavyAc.copy(icao24 = "406a02"), heliMeta))
+
+        val rapidDesc = heavyAc.copy(icao24 = "desc01", verticalRateMps = -20.0)
+        val orbitPoints = listOf(
+            TrackPoint(100, 51.50, -0.50, 3000.0, 0.0),
+            TrackPoint(120, 51.52, -0.48, 3000.0, 90.0),
+            TrackPoint(140, 51.50, -0.46, 3000.0, 180.0),
+            TrackPoint(160, 51.48, -0.48, 3000.0, 270.0),
+            TrackPoint(180, 51.50, -0.50, 3000.0, 0.0)
+        )
+        val holdingAc = heavyAc.copy(icao24 = "hold01", latitude = 51.50, longitude = -0.50, verticalRateMps = 0.0)
+
+        val detected = FlightAnalyzer.detectAnomalies(
+            aircraftList = listOf(rapidDesc, holdingAc),
+            sessionTrails = mapOf("hold01" to orbitPoints),
+            airports = listOf(Airport("LHR", "EGLL", "Heathrow", "London", "UK", 51.47, -0.4543))
+        )
+        assertEquals(FlightAnomalyType.RAPID_DESCENT, detected["desc01"]?.type)
+        assertEquals(FlightAnomalyType.HOLDING, detected["hold01"]?.type)
     }
 
     @Test
@@ -182,5 +292,36 @@ class SkyTraceUnitTest {
         val (cachedLat, cachedLon) = AircraftInterpolator.interpolate(airborne.copy(isFromCache = true), now)
         assertEquals(51.0, cachedLat, 0.0)
         assertEquals(0.0, cachedLon, 0.0)
+    }
+
+    @Test
+    fun `countWithinNm and filterWithinNm accurately filter radius and antimeridian`() {
+        val base = AircraftState(
+            icao24 = "a1",
+            callsign = "TEST1",
+            originCountry = "UK",
+            timePositionSec = 100L,
+            lastContactSec = 100L,
+            longitude = -0.45,
+            latitude = 51.47,
+            baroAltitudeMeters = 10000.0,
+            geoAltitudeMeters = null,
+            onGround = false,
+            velocityMps = 250.0,
+            trueTrackDeg = 90.0,
+            verticalRateMps = 0.0,
+            squawk = null
+        )
+        val near = base.copy(icao24 = "near", latitude = 51.55, longitude = -0.45) // ~4.8 nm north
+        val far = base.copy(icao24 = "far", latitude = 53.0, longitude = 2.0) // >100 nm away
+        val list = listOf(near, far)
+
+        assertEquals(1, UnitFormatters.countWithinNm(51.47, -0.45, list, 25.0))
+        val filtered = UnitFormatters.filterWithinNm(51.47, -0.45, list, 25.0)
+        assertEquals(listOf("near"), filtered.map { it.icao24 })
+
+        // Antimeridian check: center at 179.9E, aircraft at -179.9W (~12 nm apart on equator)
+        val antiNear = base.copy(icao24 = "anti", latitude = 0.0, longitude = -179.9)
+        assertEquals(1, UnitFormatters.countWithinNm(0.0, 179.9, listOf(antiNear, far), 25.0))
     }
 }

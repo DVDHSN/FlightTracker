@@ -13,6 +13,8 @@ import com.example.data.repository.AirportBoardData
 import com.example.data.repository.BoundingBox
 import com.example.data.repository.FeedStatus
 import com.example.data.repository.SkyTraceRepository
+import com.example.domain.model.AircraftCategory
+import com.example.domain.model.AircraftClassifier
 import com.example.domain.model.AircraftMetadata
 import com.example.domain.model.AircraftState
 import com.example.domain.model.Airport
@@ -35,6 +37,7 @@ import com.example.ui.map.CameraCommand
 import com.example.ui.map.LatLon
 import com.example.ui.map.MapCameraState
 import com.example.widget.updateAllSkyTraceWidgets
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +45,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -88,10 +92,12 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
     val metarMap: StateFlow<Map<String, MetarReport>> = repository.metarMap
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
+    val stableAircraft: StateFlow<List<AircraftState>> = repository.aircraftStates
     val airportBoards: StateFlow<Map<String, AirportBoardData>> = repository.airportBoards
     val aircraftRoutes: StateFlow<Map<String, AirportFlight>> = repository.aircraftRoutes
     val feedStatus: StateFlow<FeedStatus> = repository.feedStatus
     val sessionTrails: StateFlow<Map<String, List<TrackPoint>>> = repository.sessionTrails
+    val loadingEnrichmentIcaos: StateFlow<Set<String>> = repository.loadingEnrichmentIcaos
 
     private val _cameraState = MutableStateFlow(MapCameraState(centerLat = 51.35, centerLon = 0.25, zoom = 6.2f))
     val cameraState: StateFlow<MapCameraState> = _cameraState.asStateFlow()
@@ -104,6 +110,9 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
 
     private val _mapSearchQuery = MutableStateFlow("")
     val mapSearchQuery: StateFlow<String> = _mapSearchQuery.asStateFlow()
+
+    private val _searchScreenQuery = MutableStateFlow("")
+    val searchScreenQuery: StateFlow<String> = _searchScreenQuery.asStateFlow()
 
     private val _trafficFilter = MutableStateFlow(TrafficFilter.ALL)
     val trafficFilter: StateFlow<TrafficFilter> = _trafficFilter.asStateFlow()
@@ -136,11 +145,14 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
     val airspaceAlerts: StateFlow<List<AirspaceAlert>> = _airspaceAlerts.asStateFlow()
 
     private val _interpolationTickMs = MutableStateFlow(System.currentTimeMillis())
+    private val _isMapSurfaceActive = MutableStateFlow(true)
+    private val _isMapGesturing = MutableStateFlow(false)
 
     private var lastVisibleBounds: BoundingBox = BoundingBox(48.0, -4.0, 54.5, 4.5)
     private var fetchDebounceJob: Job? = null
     private var commandCounter = 0L
     private val notifiedAlertIds = HashSet<String>()
+    private var lastWidgetUpdateMillis = 0L
 
     val displayedAircraft: StateFlow<List<AircraftState>> = combine(
         repository.aircraftStates,
@@ -150,30 +162,40 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
         aircraftMetadataMap
     ) { states, query, filter, tickMs, metaMap ->
         val q = query.trim().lowercase()
-        states.filter { ac ->
+        val result = ArrayList<AircraftState>(states.size)
+        for (ac in states) {
             val matchesFilter = when (filter) {
                 TrafficFilter.ALL -> true
                 TrafficFilter.AIRBORNE -> !ac.onGround
                 TrafficFilter.HIGH_ALTITUDE -> !ac.onGround && (ac.effectiveAltitudeMeters ?: 0.0) >= 6096.0
                 TrafficFilter.CLIMBING -> !ac.onGround && (ac.verticalRateMps ?: 0.0) > 1.5
                 TrafficFilter.DESCENDING -> !ac.onGround && (ac.verticalRateMps ?: 0.0) < -1.5
+                TrafficFilter.HEAVY -> AircraftClassifier.classify(ac, metaMap[ac.icao24.lowercase()]) == AircraftCategory.HEAVY
+                TrafficFilter.HELI -> AircraftClassifier.classify(ac, metaMap[ac.icao24.lowercase()]) == AircraftCategory.HELI
                 TrafficFilter.EMERGENCY -> ac.isEmergencySquawk
             }
-            val meta = metaMap[ac.icao24.lowercase()]
-            val matchesQuery = q.isEmpty() ||
-                ac.displayCallsign.lowercase().contains(q) ||
-                ac.icao24.lowercase().contains(q) ||
-                ac.originCountry.lowercase().contains(q) ||
-                (ac.squawk?.contains(q) == true) ||
-                (meta?.registration?.lowercase()?.contains(q) == true) ||
-                (meta?.modelName?.lowercase()?.contains(q) == true) ||
-                (meta?.typeCode?.lowercase()?.contains(q) == true)
-            matchesFilter && matchesQuery
-        }.map { ac ->
+            if (!matchesFilter) continue
+            if (q.isNotEmpty()) {
+                val meta = metaMap[ac.icao24.lowercase()]
+                val matchesQuery = ac.displayCallsign.lowercase().contains(q) ||
+                    ac.icao24.lowercase().contains(q) ||
+                    ac.originCountry.lowercase().contains(q) ||
+                    (ac.squawk?.contains(q) == true) ||
+                    (meta?.registration?.lowercase()?.contains(q) == true) ||
+                    (meta?.modelName?.lowercase()?.contains(q) == true) ||
+                    (meta?.typeCode?.lowercase()?.contains(q) == true)
+                if (!matchesQuery) continue
+            }
             val (interpLat, interpLon) = AircraftInterpolator.interpolateAtMillis(ac, tickMs)
-            ac.copy(latitude = interpLat, longitude = interpLon)
+            result.add(
+                if (interpLat == ac.latitude && interpLon == ac.longitude) ac
+                else ac.copy(latitude = interpLat, longitude = interpLon)
+            )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        result
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val selectedAircraft: StateFlow<AircraftState?> = combine(
         displayedAircraft,
@@ -189,7 +211,7 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
     init {
         viewModelScope.launch {
             repository.initializeSeedDataAndCache()
-            repository.refreshStates(lastVisibleBounds)
+            repository.refreshStates(lastVisibleBounds, _selectedIcao24.value)
         }
 
         // Periodic polling loop respecting user refresh setting
@@ -197,28 +219,47 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
             while (isActive) {
                 val intervalMs = (preferences.value.refreshIntervalSeconds * 1000L).coerceAtLeast(10_000L)
                 delay(intervalMs)
-                repository.refreshStates(lastVisibleBounds)
+                repository.refreshStates(lastVisibleBounds, _selectedIcao24.value)
             }
         }
 
-        // Smooth 500ms interpolation heartbeat + track-up camera follow
+        // Live 1-second rate-limit countdown and automatic recovery when cooldown finishes
+        viewModelScope.launch {
+            var wasRateLimited = false
+            while (isActive) {
+                delay(1000L)
+                val remaining = repository.getRateLimitRemainingSeconds()
+                if (remaining > 0) {
+                    wasRateLimited = true
+                    repository.updateRateLimitCountdown()
+                } else if (wasRateLimited) {
+                    wasRateLimited = false
+                    repository.refreshStates(lastVisibleBounds, _selectedIcao24.value)
+                }
+            }
+        }
+
+        // Smooth 1s radar interpolation heartbeat (paused during active map pan/zoom gestures or non-map tabs)
         viewModelScope.launch {
             var followCounter = 0
             while (isActive) {
-                delay(500L)
-                _interpolationTickMs.value = System.currentTimeMillis()
-                followCounter++
-                if (_isFollowingSelected.value && followCounter % 3 == 0) {
-                    val ac = selectedAircraft.value
-                    if (ac != null) {
-                        val bearing = if (preferences.value.trackUpEnabled) ac.trueTrackDeg ?: 0.0 else null
-                        issueCameraCommand(ac.latitude, ac.longitude, _cameraState.value.zoom, bearing = bearing)
+                delay(1000L)
+                val hasAirborne = repository.aircraftStates.value.any { !it.onGround }
+                if (_isMapSurfaceActive.value && !_isMapGesturing.value && hasAirborne) {
+                    _interpolationTickMs.value = System.currentTimeMillis()
+                    followCounter++
+                    if (_isFollowingSelected.value && followCounter % 2 == 0) {
+                        val ac = selectedAircraft.value
+                        if (ac != null) {
+                            val bearing = if (preferences.value.trackUpEnabled) ac.trueTrackDeg ?: 0.0 else null
+                            issueCameraCommand(ac.latitude, ac.longitude, _cameraState.value.zoom, bearing = bearing)
+                        }
                     }
                 }
             }
         }
 
-        // Auto-select one initial airborne flight + evaluate alerts & update widget on live updates
+        // Auto-select one initial airborne flight & update widget (throttled on IO)
         viewModelScope.launch {
             var didInitialSelect = false
             repository.aircraftStates.collect { list ->
@@ -233,18 +274,46 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
                     didInitialSelect = true
                     repository.fetchAircraftMetadata(nearest.icao24)
                 }
-                if (list.isNotEmpty()) {
-                    evaluateAirspaceAlerts(list)
-                    updateAllSkyTraceWidgets(getApplication())
+                val now = System.currentTimeMillis()
+                if (list.isNotEmpty() && now - lastWidgetUpdateMillis >= 15_000L) {
+                    lastWidgetUpdateMillis = now
+                    launch(Dispatchers.IO) {
+                        updateAllSkyTraceWidgets(getApplication())
+                    }
                 }
             }
         }
+
+        // Re-evaluate airspace alerts on Default dispatcher
+        viewModelScope.launch {
+            combine(
+                repository.aircraftStates,
+                preferences,
+                savedAircraft,
+                referenceCenter
+            ) { states, prefs, saved, ref ->
+                Quad(states, prefs, saved, ref)
+            }
+                .flowOn(Dispatchers.Default)
+                .collect { (states, prefs, saved, ref) ->
+                    if (states.isNotEmpty()) {
+                        evaluateAirspaceAlerts(states, prefs, saved, ref)
+                    } else {
+                        _airspaceAlerts.value = emptyList()
+                    }
+                }
+        }
     }
 
-    private fun evaluateAirspaceAlerts(states: List<AircraftState>) {
-        val prefs = preferences.value
-        val ref = referenceCenter.value
-        val savedIds = savedAircraft.value.map { it.icao24 }.toSet()
+    private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+    private fun evaluateAirspaceAlerts(
+        states: List<AircraftState>,
+        prefs: UserPreferences,
+        saved: List<SavedAircraftItem>,
+        ref: LatLon
+    ) {
+        val savedIds = saved.map { it.icao24 }.toSet()
         val now = System.currentTimeMillis()
         val generated = mutableListOf<AirspaceAlert>()
 
@@ -302,8 +371,8 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
             .distinctBy { it.id }
             .take(15)
 
+        _airspaceAlerts.value = sorted
         if (sorted.isNotEmpty()) {
-            _airspaceAlerts.value = sorted
             sorted.firstOrNull { !notifiedAlertIds.contains(it.id) }?.let { fresh ->
                 notifiedAlertIds.add(fresh.id)
                 if (prefs.overheadWatchEnabled || fresh.severity == AlertSeverity.EMERGENCY) {
@@ -325,7 +394,21 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
         _cameraCommand.value = CameraCommand(++commandCounter, lat, lon, clampedZoom, bearing, tilt)
     }
 
+    fun setMapSurfaceActive(active: Boolean) {
+        _isMapSurfaceActive.value = active
+        if (active) {
+            _interpolationTickMs.value = System.currentTimeMillis()
+        } else {
+            _isMapGesturing.value = false
+        }
+    }
+
+    fun setMapGesturing(gesturing: Boolean) {
+        _isMapGesturing.value = gesturing
+    }
+
     fun onMapCameraIdle(centerLat: Double, centerLon: Double, zoom: Float, bearing: Double, bounds: BoundingBox) {
+        _isMapGesturing.value = false
         _cameraState.value = MapCameraState(centerLat, centerLon, zoom)
         _mapBearingDeg.value = bearing
         lastVisibleBounds = bounds
@@ -333,6 +416,7 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun onUserPanGesture() {
+        _isMapGesturing.value = true
         if (_isFollowingSelected.value) {
             _isFollowingSelected.value = false
             _isFollowPausedByPan.value = true
@@ -443,14 +527,15 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun loadAirportEnrichment(airport: Airport) {
+    fun loadAirportEnrichment(airport: Airport, forceRefresh: Boolean = false) {
         viewModelScope.launch {
-            repository.fetchMetar(airport.icao)
-            repository.fetchAirportBoard(airport.icao)
+            repository.fetchMetar(airport.icao, forceRefresh = forceRefresh)
+            repository.fetchAirportBoard(airport.icao, forceRefresh = forceRefresh)
         }
     }
 
     fun loadAircraftDetails(icao24: String) {
+        if (icao24.isBlank()) return
         viewModelScope.launch {
             repository.fetchAircraftTrack(icao24)
             repository.fetchAircraftMetadata(icao24)
@@ -505,13 +590,53 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
         _mapSearchQuery.value = query
     }
 
+    fun setSearchScreenQuery(query: String) {
+        _searchScreenQuery.value = query
+    }
+
+    /**
+     * Submits the map search bar query: if an exact aircraft or airport match exists, focuses on it;
+     * otherwise syncs the query into the dedicated Search tab and returns true so the UI can navigate.
+     */
+    fun submitMapSearch(): Boolean {
+        val q = _mapSearchQuery.value.trim()
+        if (q.isEmpty()) {
+            _searchScreenQuery.value = ""
+            return true
+        }
+        val lower = q.lowercase()
+        val exactAc = displayedAircraft.value.firstOrNull {
+            it.displayCallsign.equals(q, ignoreCase = true) ||
+                it.icao24.equals(q, ignoreCase = true)
+        }
+        if (exactAc != null) {
+            focusOnAircraft(exactAc.icao24)
+            recordSearch(q)
+            return false
+        }
+        val exactAirport = airports.value.firstOrNull {
+            it.iata.equals(q, ignoreCase = true) ||
+                it.icao.equals(q, ignoreCase = true) ||
+                it.city.equals(lower, ignoreCase = true)
+        }
+        if (exactAirport != null) {
+            focusOnCoordinates(exactAirport.latitude, exactAirport.longitude, zoom = 10.5f)
+            selectMapAirport(exactAirport.iata)
+            recordSearch(q)
+            return false
+        }
+        _searchScreenQuery.value = q
+        recordSearch(q)
+        return true
+    }
+
     fun setTrafficFilter(filter: TrafficFilter) {
         _trafficFilter.value = filter
     }
 
     fun manualRefresh() {
         viewModelScope.launch {
-            repository.refreshStates(lastVisibleBounds)
+            repository.refreshStates(lastVisibleBounds, _selectedIcao24.value)
         }
     }
 
@@ -519,7 +644,7 @@ class SkyTraceViewModel(application: Application) : AndroidViewModel(application
         fetchDebounceJob?.cancel()
         fetchDebounceJob = viewModelScope.launch {
             delay(750L)
-            repository.refreshStates(lastVisibleBounds)
+            repository.refreshStates(lastVisibleBounds, _selectedIcao24.value)
         }
     }
 

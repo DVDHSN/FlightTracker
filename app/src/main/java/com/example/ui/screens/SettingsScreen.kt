@@ -5,6 +5,17 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -248,7 +260,7 @@ fun SettingsScreen(
                 }
             }
 
-            // MAP DISPLAY TOGGLES
+            // MAP DISPLAY TOGGLES (Grouped in unified card to reduce visual clutter)
             item(key = "map_display_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -256,49 +268,60 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.labelMedium,
                         color = OutlineSilver
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SettingsSwitchRow(
-                            title = "Flight Labels",
-                            subtitle = "Show callsigns on the map",
-                            checked = preferences.showFlightLabels,
-                            onCheckedChange = onSetShowFlightLabels,
-                            testTag = "toggle_flight_labels"
-                        )
-                        SettingsSwitchRow(
-                            title = "Distance Rings",
-                            subtitle = "Show range rings around your location",
-                            checked = preferences.showDistanceRings,
-                            onCheckedChange = onSetShowDistanceRings,
-                            testTag = "toggle_distance_rings"
-                        )
-                        SettingsSwitchRow(
-                            title = "Flight Trails",
-                            subtitle = "Show recorded path behind selected aircraft",
-                            checked = preferences.showFlightTrails,
-                            onCheckedChange = onSetShowFlightTrails,
-                            testTag = "toggle_flight_trails"
-                        )
-                        SettingsSwitchRow(
-                            title = "Radar Spectrum",
-                            subtitle = "Color-code aircraft & trails by altitude",
-                            checked = preferences.radarSpectrumEnabled,
-                            onCheckedChange = onSetRadarSpectrum,
-                            testTag = "toggle_radar_spectrum"
-                        )
-                        SettingsSwitchRow(
-                            title = "3D Buildings & Tilt",
-                            subtitle = "Extrude urban structures & 3D perspective",
-                            checked = preferences.terrain3dEnabled,
-                            onCheckedChange = onSetTerrain3d,
-                            testTag = "toggle_terrain_3d"
-                        )
-                        SettingsSwitchRow(
-                            title = "Track-Up Mode",
-                            subtitle = "Rotate map to match followed aircraft heading",
-                            checked = preferences.trackUpEnabled,
-                            onCheckedChange = onSetTrackUp,
-                            testTag = "toggle_track_up"
-                        )
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = SurfaceContainer,
+                        border = BorderStroke(1.dp, OutlineVariantBorder)
+                    ) {
+                        Column {
+                            SettingsSwitchItem(
+                                title = "Flight Labels",
+                                subtitle = "Show callsigns on the map",
+                                checked = preferences.showFlightLabels,
+                                onCheckedChange = onSetShowFlightLabels,
+                                testTag = "toggle_flight_labels"
+                            )
+                            HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
+                            SettingsSwitchItem(
+                                title = "Distance Rings",
+                                subtitle = "Show range rings around your location",
+                                checked = preferences.showDistanceRings,
+                                onCheckedChange = onSetShowDistanceRings,
+                                testTag = "toggle_distance_rings"
+                            )
+                            HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
+                            SettingsSwitchItem(
+                                title = "Flight Trails",
+                                subtitle = "Show recorded path behind selected aircraft",
+                                checked = preferences.showFlightTrails,
+                                onCheckedChange = onSetShowFlightTrails,
+                                testTag = "toggle_flight_trails"
+                            )
+                            HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
+                            SettingsSwitchItem(
+                                title = "Radar Spectrum",
+                                subtitle = "Color-code aircraft & trails by altitude",
+                                checked = preferences.radarSpectrumEnabled,
+                                onCheckedChange = onSetRadarSpectrum,
+                                testTag = "toggle_radar_spectrum"
+                            )
+                            HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
+                            SettingsSwitchItem(
+                                title = "3D Buildings & Tilt",
+                                subtitle = "Extrude urban structures & 3D perspective",
+                                checked = preferences.terrain3dEnabled,
+                                onCheckedChange = onSetTerrain3d,
+                                testTag = "toggle_terrain_3d"
+                            )
+                            HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
+                            SettingsSwitchItem(
+                                title = "Track-Up Mode",
+                                subtitle = "Rotate map to match followed aircraft heading",
+                                checked = preferences.trackUpEnabled,
+                                onCheckedChange = onSetTrackUp,
+                                testTag = "toggle_track_up"
+                            )
+                        }
                     }
                 }
             }
@@ -311,7 +334,10 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.labelMedium,
                         color = OutlineSilver
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier.animateContentSize(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         SettingsSwitchRow(
                             title = "Overhead Watch",
                             subtitle = "Alert when aircraft fly within watch radius",
@@ -319,23 +345,29 @@ fun SettingsScreen(
                             onCheckedChange = handleOverheadWatchChange,
                             testTag = "toggle_overhead_watch"
                         )
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = SurfaceContainer,
-                            border = BorderStroke(1.dp, OutlineVariantBorder)
+                        AnimatedVisibility(
+                            visible = preferences.overheadWatchEnabled,
+                            enter = fadeIn(tween(180)) + expandVertically(),
+                            exit = fadeOut(tween(140)) + shrinkVertically()
                         ) {
-                            Box(modifier = Modifier.padding(12.dp)) {
-                                SegmentedUnitRow(
-                                    label = "Watch Radius",
-                                    options = listOf("10nm" to 10, "25nm" to 25, "50nm" to 50),
-                                    selected = when {
-                                        preferences.overheadWatchRadiusNm <= 15 -> 10
-                                        preferences.overheadWatchRadiusNm <= 35 -> 25
-                                        else -> 50
-                                    },
-                                    onSelect = onSetOverheadRadius,
-                                    testTagPrefix = "overhead_radius"
-                                )
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = SurfaceContainer,
+                                border = BorderStroke(1.dp, OutlineVariantBorder)
+                            ) {
+                                Box(modifier = Modifier.padding(12.dp)) {
+                                    SegmentedUnitRow(
+                                        label = "Watch Radius",
+                                        options = listOf("10nm" to 10, "25nm" to 25, "50nm" to 50),
+                                        selected = when {
+                                            preferences.overheadWatchRadiusNm <= 15 -> 10
+                                            preferences.overheadWatchRadiusNm <= 35 -> 25
+                                            else -> 50
+                                        },
+                                        onSelect = onSetOverheadRadius,
+                                        testTagPrefix = "overhead_radius"
+                                    )
+                                }
                             }
                         }
                         SettingsSwitchRow(
@@ -471,10 +503,20 @@ private fun <T> SegmentedUnitRow(
             Row(modifier = Modifier.padding(2.dp)) {
                 options.forEach { (title, value) ->
                     val isSelected = value == selected
+                    val pillBg by animateColorAsState(
+                        targetValue = if (isSelected) PrimaryWhite else BackgroundObsidian,
+                        animationSpec = tween(180),
+                        label = "seg_bg"
+                    )
+                    val pillFg by animateColorAsState(
+                        targetValue = if (isSelected) OnPrimaryObsidian else OnSurfaceVariantZinc,
+                        animationSpec = tween(180),
+                        label = "seg_fg"
+                    )
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(4.dp))
-                            .background(if (isSelected) PrimaryWhite else BackgroundObsidian)
+                            .background(pillBg)
                             .clickable { onSelect(value) }
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                             .testTag("${testTagPrefix}_$title"),
@@ -483,7 +525,7 @@ private fun <T> SegmentedUnitRow(
                         Text(
                             text = title,
                             style = SkyTraceMonoStyles.MonoSmall,
-                            color = if (isSelected) OnPrimaryObsidian else OnSurfaceVariantZinc
+                            color = pillFg
                         )
                     }
                 }
@@ -509,41 +551,98 @@ private fun SettingsSwitchRow(
         border = BorderStroke(1.dp, OutlineVariantBorder),
         onClick = { onCheckedChange(!checked) }
     ) {
-        Row(
+        SettingsSwitchContent(
+            title = title,
+            subtitle = subtitle,
+            checked = checked
+        )
+    }
+}
+
+@Composable
+private fun SettingsSwitchItem(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .testTag(testTag)
+    ) {
+        SettingsSwitchContent(
+            title = title,
+            subtitle = subtitle,
+            checked = checked
+        )
+    }
+}
+
+@Composable
+private fun SettingsSwitchContent(
+    title: String,
+    subtitle: String,
+    checked: Boolean
+) {
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) PrimaryWhite else SurfaceContainerHighest,
+        animationSpec = tween(160),
+        label = "switch_track"
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = if (checked) OnPrimaryObsidian else OutlineSilver,
+        animationSpec = tween(160),
+        label = "switch_thumb"
+    )
+    val thumbProgress by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "switch_progress"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = PrimaryWhite
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = OnSurfaceVariantZinc
+            )
+        }
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .width(44.dp)
+                .height(24.dp)
+                .clip(CircleShape)
+                .background(trackColor)
+                .padding(2.dp),
+            contentAlignment = Alignment.CenterStart
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PrimaryWhite
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = OnSurfaceVariantZinc
-                )
-            }
             Box(
                 modifier = Modifier
-                    .width(44.dp)
-                    .height(24.dp)
+                    .graphicsLayer {
+                        translationX = thumbProgress * 20.dp.toPx()
+                    }
+                    .size(20.dp)
                     .clip(CircleShape)
-                    .background(if (checked) PrimaryWhite else SurfaceContainerHighest)
-                    .padding(2.dp),
-                contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(if (checked) OnPrimaryObsidian else OutlineSilver)
-                )
-            }
+                    .background(thumbColor)
+            )
         }
     }
 }

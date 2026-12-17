@@ -1,5 +1,7 @@
 package com.example.domain.model
 
+import androidx.compose.runtime.Immutable
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -23,9 +25,21 @@ enum class TrafficFilter(val label: String) {
     HIGH_ALTITUDE("High Alt"),
     CLIMBING("Climbing"),
     DESCENDING("Descending"),
+    HEAVY("Heavy"),
+    HELI("Heli"),
     EMERGENCY("Alerts 7xxx")
 }
 
+enum class AircraftCategory(val label: String) {
+    HEAVY("Heavy"),
+    NARROWBODY("Jet"),
+    REGIONAL("Regional"),
+    HELI("Helicopter"),
+    MILITARY_GOV("Gov / Mil"),
+    GENERAL("General")
+}
+
+@Immutable
 data class UserPreferences(
     val altitudeUnit: AltitudeUnit = AltitudeUnit.FEET,
     val speedUnit: SpeedUnit = SpeedUnit.KNOTS,
@@ -37,11 +51,16 @@ data class UserPreferences(
     val radarSpectrumEnabled: Boolean = false,
     val terrain3dEnabled: Boolean = false,
     val trackUpEnabled: Boolean = false,
+    val weatherRadarEnabled: Boolean = false,
+    val sigmetOverlayEnabled: Boolean = false,
+    val airspaceOverlayEnabled: Boolean = false,
     val overheadWatchEnabled: Boolean = false,
     val overheadWatchRadiusNm: Int = 25,
-    val squawkAlertsEnabled: Boolean = true
+    val squawkAlertsEnabled: Boolean = true,
+    val savedTakeoffAlertsEnabled: Boolean = true
 )
 
+@Immutable
 data class TrackPoint(
     val timestampSec: Long,
     val latitude: Double,
@@ -50,6 +69,7 @@ data class TrackPoint(
     val trueTrackDeg: Double?
 )
 
+@Immutable
 data class AircraftState(
     val icao24: String,
     val callsign: String?,
@@ -93,6 +113,7 @@ data class AircraftState(
     }
 }
 
+@Immutable
 data class AircraftMetadata(
     val icao24: String,
     val registration: String? = null,
@@ -106,6 +127,7 @@ data class AircraftMetadata(
     val fetchedAtMillis: Long = System.currentTimeMillis()
 )
 
+@Immutable
 data class AirportFlight(
     val icao24: String,
     val callsign: String,
@@ -116,6 +138,7 @@ data class AirportFlight(
     val isDeparture: Boolean
 )
 
+@Immutable
 data class MetarReport(
     val icaoId: String,
     val rawOb: String,
@@ -132,8 +155,64 @@ data class MetarReport(
     val fetchedAtMillis: Long = System.currentTimeMillis()
 )
 
-enum class AlertSeverity { EMERGENCY, WATCH, SAVED }
+data class TafForecastPeriod(
+    val timeFromSec: Long,
+    val timeToSec: Long,
+    val changeIndicator: String?,
+    val windDirDeg: Int?,
+    val windSpeedKt: Int?,
+    val windGustKt: Int?,
+    val visibilityStr: String?,
+    val wxString: String?
+)
 
+data class TafReport(
+    val icaoId: String,
+    val rawTaf: String,
+    val issueTimeSec: Long?,
+    val periods: List<TafForecastPeriod>,
+    val fetchedAtMillis: Long = System.currentTimeMillis()
+)
+
+data class SigmetPoint(
+    val lat: Double,
+    val lon: Double
+)
+
+data class SigmetAdvisory(
+    val id: String,
+    val type: String,
+    val hazard: String,
+    val severity: String?,
+    val rawText: String,
+    val coords: List<SigmetPoint>,
+    val validTimeToSec: Long?
+)
+
+data class RunwayWindResult(
+    val runwayIdent: String,
+    val runwayHeadingDeg: Int,
+    val headwindKt: Int,
+    val crosswindKt: Int,
+    val crosswindSide: String
+)
+
+enum class FlightAnomalyType(val label: String) {
+    HOLDING("HOLDING"),
+    RAPID_DESCENT("RAPID DESC"),
+    RAPID_CLIMB("RAPID CLIMB"),
+    GO_AROUND("GO-AROUND")
+}
+
+data class FlightAnomaly(
+    val icao24: String,
+    val type: FlightAnomalyType,
+    val summary: String
+)
+
+enum class AlertSeverity { EMERGENCY, ANOMALY, WATCH, SAVED }
+
+@Immutable
 data class AirspaceAlert(
     val id: String,
     val title: String,
@@ -143,6 +222,7 @@ data class AirspaceAlert(
     val timestampMillis: Long
 )
 
+@Immutable
 data class Airport(
     val iata: String,
     val icao: String,
@@ -155,6 +235,7 @@ data class Airport(
     val isMajorHub: Boolean = false
 )
 
+@Immutable
 data class SavedAircraftItem(
     val icao24: String,
     val callsign: String,
@@ -162,6 +243,22 @@ data class SavedAircraftItem(
     val savedAtMillis: Long
 )
 
+data class SpottedAircraftLog(
+    val id: String,
+    val icao24: String,
+    val callsign: String,
+    val registration: String?,
+    val typeCode: String?,
+    val modelName: String?,
+    val operatorName: String?,
+    val originCountry: String,
+    val photoUrl: String?,
+    val distanceNm: Double,
+    val altitudeMeters: Double?,
+    val spottedAtMillis: Long
+)
+
+@Immutable
 data class SavedRegion(
     val id: String,
     val name: String,
@@ -171,11 +268,13 @@ data class SavedRegion(
     val savedAtMillis: Long
 )
 
+@Immutable
 data class RecentSearchItem(
     val query: String,
     val timestampMillis: Long
 )
 
+@Immutable
 data class RecentlyViewedItem(
     val icao24: String,
     val callsign: String,
@@ -256,7 +355,7 @@ object UnitFormatters {
     fun formatCoordinates(lat: Double, lon: Double): String {
         val latDir = if (lat >= 0) "N" else "S"
         val lonDir = if (lon >= 0) "E" else "W"
-        return "%.2f°%s · %.2f°%s".format(kotlin.math.abs(lat), latDir, kotlin.math.abs(lon), lonDir)
+        return "%.2f°%s · %.2f°%s".format(abs(lat), latDir, abs(lon), lonDir)
     }
 
     fun formatRelativeTime(ageSec: Long): String {
@@ -296,5 +395,94 @@ object UnitFormatters {
         val hrs = totalMinutes / 60
         val mins = totalMinutes % 60
         return if (hrs > 0) "${hrs}h ${mins}m" else "${mins}m"
+    }
+
+    fun countWithinNm(
+        centerLat: Double,
+        centerLon: Double,
+        aircraft: List<AircraftState>,
+        radiusNm: Double
+    ): Int {
+        if (aircraft.isEmpty()) return 0
+        val maxLatDeg = radiusNm / 60.0 + 0.05
+        val cosLat = cos(Math.toRadians(centerLat)).coerceAtLeast(0.15)
+        val maxLonDeg = (radiusNm / (60.0 * cosLat)) + 0.05
+        var count = 0
+        for (i in aircraft.indices) {
+            val ac = aircraft[i]
+            if (abs(ac.latitude - centerLat) > maxLatDeg) continue
+            val dLon = abs(ac.longitude - centerLon)
+            if (dLon > maxLonDeg && dLon < (360.0 - maxLonDeg)) continue
+            if (distanceNauticalMiles(centerLat, centerLon, ac.latitude, ac.longitude) <= radiusNm) {
+                count++
+            }
+        }
+        return count
+    }
+
+    fun filterWithinNm(
+        centerLat: Double,
+        centerLon: Double,
+        aircraft: List<AircraftState>,
+        radiusNm: Double,
+        limit: Int = Int.MAX_VALUE
+    ): List<AircraftState> {
+        if (aircraft.isEmpty()) return emptyList()
+        val maxLatDeg = radiusNm / 60.0 + 0.05
+        val cosLat = cos(Math.toRadians(centerLat)).coerceAtLeast(0.15)
+        val maxLonDeg = (radiusNm / (60.0 * cosLat)) + 0.05
+        val result = ArrayList<AircraftState>(minOf(32, aircraft.size))
+        for (i in aircraft.indices) {
+            val ac = aircraft[i]
+            if (abs(ac.latitude - centerLat) > maxLatDeg) continue
+            val dLon = abs(ac.longitude - centerLon)
+            if (dLon > maxLonDeg && dLon < (360.0 - maxLonDeg)) continue
+            if (distanceNauticalMiles(centerLat, centerLon, ac.latitude, ac.longitude) <= radiusNm) {
+                result.add(ac)
+                if (result.size >= limit) break
+            }
+        }
+        return result
+    }
+
+    /**
+     * Evaluates headwind and crosswind components against the better headwind end of a bidirectional runway.
+     */
+    fun computeRunwayWind(
+        runwayHeadingDeg: Float,
+        windDirDeg: Int?,
+        windSpeedKt: Int?
+    ): RunwayWindResult? {
+        if (windDirDeg == null || windSpeedKt == null) return null
+        val hdgA = (((runwayHeadingDeg.roundToInt()) % 360) + 360) % 360
+        val hdgB = (hdgA + 180) % 360
+
+        fun diffSigned(target: Int, wind: Int): Double {
+            var d = ((wind - target + 540) % 360) - 180
+            if (d < -180) d += 360
+            return d.toDouble()
+        }
+
+        val diffA = diffSigned(hdgA, windDirDeg)
+        val diffB = diffSigned(hdgB, windDirDeg)
+        val chosenHdg = if (abs(diffA) <= abs(diffB)) hdgA else hdgB
+        val chosenDiff = if (chosenHdg == hdgA) diffA else diffB
+        val rad = Math.toRadians(chosenDiff)
+        val head = (windSpeedKt * cos(rad)).roundToInt()
+        val crossRaw = windSpeedKt * sin(rad)
+        val cross = abs(crossRaw).roundToInt()
+        val side = when {
+            cross == 0 -> ""
+            crossRaw >= 0 -> "R"
+            else -> "L"
+        }
+        val rwyNum = ((chosenHdg + 5) / 10).let { if (it == 0) 36 else if (it > 36) it - 36 else it }
+        return RunwayWindResult(
+            runwayIdent = "RWY %02d".format(rwyNum),
+            runwayHeadingDeg = chosenHdg,
+            headwindKt = head,
+            crosswindKt = cross,
+            crosswindSide = side
+        )
     }
 }

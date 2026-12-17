@@ -5,6 +5,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -53,8 +61,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,7 +83,9 @@ import com.example.domain.model.UnitFormatters
 import com.example.domain.model.UserPreferences
 import com.example.ui.components.FilterChipPill
 import com.example.ui.components.LiveSignalDot
-import com.example.ui.map.MapLibreMiniMap
+import com.example.ui.map.MapCameraState
+import com.example.ui.map.MercatorProjection
+import com.example.ui.map.WorldLandmasses
 import com.example.ui.theme.BackgroundObsidian
 import com.example.ui.theme.OnPrimaryObsidian
 import com.example.ui.theme.OnSurfaceVariantZinc
@@ -192,7 +206,15 @@ fun SavedScreen(
             // OVERHEAD WATCH & AIRSPACE ALERTS
             if (activeTab == SavedTabFilter.ALL || activeTab == SavedTabFilter.ALERTS) {
                 item(key = "overhead_alerts_section") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val watchBorderColor by animateColorAsState(
+                        targetValue = if (preferences.overheadWatchEnabled) SignalOrange.copy(alpha = 0.65f) else OutlineVariantBorder,
+                        animationSpec = tween(200),
+                        label = "watch_border"
+                    )
+                    Column(
+                        modifier = Modifier.animateItem(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
                             text = "AIRSPACE ALERTS & OVERHEAD WATCH",
                             style = MaterialTheme.typography.labelMedium,
@@ -201,13 +223,12 @@ fun SavedScreen(
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = SurfaceContainer,
-                            border = BorderStroke(
-                                1.dp,
-                                if (preferences.overheadWatchEnabled) SignalOrange.copy(alpha = 0.65f) else OutlineVariantBorder
-                            )
+                            border = BorderStroke(1.dp, watchBorderColor)
                         ) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier
+                                    .padding(14.dp)
+                                    .animateContentSize(),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Row(
@@ -233,7 +254,11 @@ fun SavedScreen(
                                                 color = PrimaryWhite
                                             )
                                             Text(
-                                                text = "Notify when aircraft enter ${preferences.overheadWatchRadiusNm} nm",
+                                                text = if (preferences.overheadWatchEnabled) {
+                                                    "Notifying within ${preferences.overheadWatchRadiusNm} nm"
+                                                } else {
+                                                    "Tap ON to monitor nearby overhead flights"
+                                                },
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = OnSurfaceVariantZinc
                                             )
@@ -255,79 +280,99 @@ fun SavedScreen(
                                     }
                                 }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                AnimatedVisibility(
+                                    visible = preferences.overheadWatchEnabled,
+                                    enter = fadeIn(tween(180)) + expandVertically(),
+                                    exit = fadeOut(tween(140)) + shrinkVertically()
                                 ) {
-                                    Text(
-                                        text = "Watch radius",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = OnSurfaceVariantZinc,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    listOf(10, 25, 50).forEach { radius ->
-                                        val selected = preferences.overheadWatchRadiusNm == radius
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = if (selected) PrimaryWhite else BackgroundObsidian,
-                                            border = BorderStroke(1.dp, OutlineVariantBorder),
-                                            onClick = { onSetOverheadRadius(radius) }
-                                        ) {
-                                            Text(
-                                                text = "${radius}nm",
-                                                style = SkyTraceMonoStyles.MonoSmall,
-                                                color = if (selected) OnPrimaryObsidian else OnSurfaceVariantZinc,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                            )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Watch radius",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = OnSurfaceVariantZinc,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        listOf(10, 25, 50).forEach { radius ->
+                                            val selected = preferences.overheadWatchRadiusNm == radius
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = if (selected) PrimaryWhite else BackgroundObsidian,
+                                                border = BorderStroke(1.dp, OutlineVariantBorder),
+                                                onClick = { onSetOverheadRadius(radius) }
+                                            ) {
+                                                Text(
+                                                    text = "${radius}nm",
+                                                    style = SkyTraceMonoStyles.MonoSmall,
+                                                    color = if (selected) OnPrimaryObsidian else OnSurfaceVariantZinc,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
 
-                                if (airspaceAlerts.isNotEmpty()) {
-                                    HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
-                                    airspaceAlerts.take(5).forEach { alert ->
-                                        Surface(
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = SurfaceContainerLow,
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (alert.severity == AlertSeverity.EMERGENCY) SignalOrange else OutlineVariantBorder
-                                            ),
-                                            onClick = { onInspectAircraft(alert.icao24) }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(10.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                AnimatedVisibility(
+                                    visible = airspaceAlerts.isNotEmpty(),
+                                    enter = fadeIn(tween(180)) + expandVertically(),
+                                    exit = fadeOut(tween(140)) + shrinkVertically()
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
+                                        airspaceAlerts.take(5).forEach { alert ->
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = SurfaceContainerLow,
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    if (alert.severity == AlertSeverity.EMERGENCY) SignalOrange else OutlineVariantBorder
+                                                ),
+                                                onClick = { onInspectAircraft(alert.icao24) }
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.WarningAmber,
-                                                    contentDescription = null,
-                                                    tint = SignalOrange,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = alert.title,
-                                                        style = MaterialTheme.typography.titleSmall,
-                                                        color = PrimaryWhite,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.WarningAmber,
+                                                        contentDescription = null,
+                                                        tint = SignalOrange,
+                                                        modifier = Modifier.size(18.dp)
                                                     )
-                                                    Text(
-                                                        text = alert.subtitle,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = OnSurfaceVariantZinc,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = alert.title,
+                                                            style = MaterialTheme.typography.titleSmall,
+                                                            color = PrimaryWhite,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = alert.subtitle,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = OnSurfaceVariantZinc,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
                                     }
+                                }
+                                if (activeTab == SavedTabFilter.ALERTS && airspaceAlerts.isEmpty()) {
+                                    HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
+                                    Text(
+                                        text = "No active airspace alerts right now. Emergency squawks (7500/7600/7700) and overhead watch matches will appear here.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = OnSurfaceVariantZinc
+                                    )
                                 }
                             }
                         }
@@ -338,7 +383,10 @@ fun SavedScreen(
             // TRACKED FLIGHTS
             if (activeTab == SavedTabFilter.ALL || activeTab == SavedTabFilter.FLIGHTS) {
                 item(key = "tracked_flights_section") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier.animateItem(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
                             text = "TRACKED FLIGHTS",
                             style = MaterialTheme.typography.labelMedium,
@@ -397,7 +445,7 @@ fun SavedScreen(
                                                     )
                                                     IconButton(
                                                         onClick = { onRemoveSavedAircraft(item.icao24) },
-                                                        modifier = Modifier.size(32.dp)
+                                                        modifier = Modifier.size(48.dp)
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Outlined.Close,
@@ -456,7 +504,7 @@ fun SavedScreen(
                                         shape = RoundedCornerShape(12.dp),
                                         color = SurfaceContainer,
                                         border = BorderStroke(1.dp, OutlineVariantBorder),
-                                        onClick = { if (liveMatch != null) onInspectAircraft(item.icao24) }
+                                        onClick = { onInspectAircraft(item.icao24) }
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -489,7 +537,7 @@ fun SavedScreen(
                                                 )
                                                 IconButton(
                                                     onClick = { onRemoveSavedAircraft(item.icao24) },
-                                                    modifier = Modifier.size(32.dp)
+                                                    modifier = Modifier.size(48.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Outlined.Close,
@@ -511,6 +559,11 @@ fun SavedScreen(
             // SAVED AIRPORTS 2-Col Grid
             if (activeTab == SavedTabFilter.ALL || activeTab == SavedTabFilter.AIRPORTS) {
                 item(key = "saved_airports_section") {
+                    val savedAirportCounts = remember(liveAircraft, savedAirports) {
+                        savedAirports.associate { ap ->
+                            ap.iata to UnitFormatters.countWithinNm(ap.latitude, ap.longitude, liveAircraft, 35.0)
+                        }
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "SAVED AIRPORTS",
@@ -529,9 +582,7 @@ fun SavedScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     pair.forEach { ap ->
-                                        val count = liveAircraft.count {
-                                            UnitFormatters.distanceNauticalMiles(ap.latitude, ap.longitude, it.latitude, it.longitude) <= 35.0
-                                        }
+                                        val count = savedAirportCounts[ap.iata] ?: 0
                                         Surface(
                                             modifier = Modifier
                                                 .weight(1f)
@@ -612,17 +663,20 @@ fun SavedScreen(
                             }
                         }
 
-                        savedRegions.forEach { region ->
-                            val regionAircraft = remember(liveAircraft, region) {
-                                liveAircraft.filter {
-                                    UnitFormatters.distanceNauticalMiles(
-                                        region.centerLat,
-                                        region.centerLon,
-                                        it.latitude,
-                                        it.longitude
-                                    ) <= 120.0
-                                }
+                        val regionAircraftMap = remember(liveAircraft, savedRegions) {
+                            savedRegions.associate { region ->
+                                region.id to UnitFormatters.filterWithinNm(
+                                    region.centerLat,
+                                    region.centerLon,
+                                    liveAircraft,
+                                    120.0,
+                                    limit = 50
+                                )
                             }
+                        }
+
+                        savedRegions.forEach { region ->
+                            val regionAircraft = regionAircraftMap[region.id].orEmpty()
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -666,25 +720,18 @@ fun SavedScreen(
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .background(BackgroundObsidian)
                                         ) {
-                                            key(region.id) {
-                                                MapLibreMiniMap(
-                                                    centerLat = region.centerLat,
-                                                    centerLon = region.centerLon,
-                                                    zoom = region.zoom.coerceIn(3.5f, 8.5f),
-                                                    nearbyAircraft = regionAircraft,
-                                                    showRings = preferences.showDistanceRings,
-                                                    ringRadiusNm = 45.0,
-                                                    showTrail = false,
-                                                    radarSpectrumEnabled = preferences.radarSpectrumEnabled,
-                                                    terrain3dEnabled = false,
-                                                    modifier = Modifier.fillMaxSize()
-                                                )
-                                            }
+                                            RadarRegionPreviewCanvas(
+                                                region = region,
+                                                nearbyAircraft = regionAircraft,
+                                                showRings = preferences.showDistanceRings,
+                                                radarSpectrumEnabled = preferences.radarSpectrumEnabled,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
                                         }
                                         if (savedRegions.size > 1) {
                                             IconButton(
                                                 onClick = { onDeleteRegion(region.id) },
-                                                modifier = Modifier.size(36.dp)
+                                                modifier = Modifier.size(48.dp)
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Outlined.Close,
@@ -711,7 +758,7 @@ fun SavedScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = OutlineSilver
                         )
-                        val nowMillis = System.currentTimeMillis()
+                        val nowMillis = remember(recentlyViewed) { System.currentTimeMillis() }
                         recentlyViewed.take(4).chunked(2).forEach { pair ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -829,3 +876,78 @@ private fun EmptySavedCard(
         }
     }
 }
+
+@Composable
+private fun RadarRegionPreviewCanvas(
+    region: SavedRegion,
+    nearbyAircraft: List<AircraftState>,
+    showRings: Boolean,
+    radarSpectrumEnabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val cam = remember(region.centerLat, region.centerLon, region.zoom) {
+        MapCameraState(
+            centerLat = region.centerLat,
+            centerLon = region.centerLon,
+            zoom = (region.zoom - 1.5f).coerceIn(2.2f, 6.2f)
+        )
+    }
+    val landColor = Color(0xFF1A1A20)
+    val landStroke = Color(0xFF2B2B34)
+    val ringColor = Color(0xFF2E2E38)
+
+    Box(
+        modifier = modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+            val cachedPaths = WorldLandmasses.polygons.mapNotNull { poly ->
+                if (poly.size < 3) null
+                else Path().apply {
+                    for (i in poly.indices) {
+                        val pt = MercatorProjection.projectToScreen(poly[i].lat, poly[i].lon, cam, w, h)
+                        if (i == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
+                    }
+                    close()
+                }
+            }
+            val landStrokeStyle = Stroke(width = 0.8.dp.toPx())
+            val ringStrokeStyle = Stroke(width = 0.8.dp.toPx())
+            val center = Offset(w / 2f, h / 2f)
+            val rOuter = minOf(w, h) * 0.42f
+            val rInner = rOuter * 0.55f
+            val dotRadius = 2.dp.toPx()
+
+            onDrawBehind {
+                for (path in cachedPaths) {
+                    drawPath(path, color = landColor)
+                    drawPath(path, color = landStroke, style = landStrokeStyle)
+                }
+
+                if (showRings) {
+                    drawCircle(color = ringColor, radius = rOuter, center = center, style = ringStrokeStyle)
+                    drawCircle(color = ringColor, radius = rInner, center = center, style = ringStrokeStyle)
+                }
+                drawCircle(color = SignalOrange.copy(alpha = 0.65f), radius = dotRadius, center = center)
+
+                val limit = minOf(nearbyAircraft.size, 36)
+                for (i in 0 until limit) {
+                    val ac = nearbyAircraft[i]
+                    val pos = MercatorProjection.projectToScreen(ac.latitude, ac.longitude, cam, w, h)
+                    if (pos.x in -4f..(w + 4f) && pos.y in -4f..(h + 4f)) {
+                        val alt = ac.effectiveAltitudeMeters ?: 0.0
+                        val dotColor = when {
+                            ac.isEmergencySquawk -> SignalOrange
+                            radarSpectrumEnabled && alt > 8500.0 -> PrimaryWhite
+                            radarSpectrumEnabled && alt > 3000.0 -> Color(0xFFA78BFA)
+                            radarSpectrumEnabled -> Color(0xFF38BDF8)
+                            i == 0 -> SignalOrange
+                            else -> PrimaryWhite.copy(alpha = 0.85f)
+                        }
+                        drawCircle(color = dotColor, radius = dotRadius, center = pos)
+                    }
+                }
+            }
+        }
+    )
+}
+

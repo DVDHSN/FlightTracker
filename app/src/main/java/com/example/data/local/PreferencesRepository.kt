@@ -29,9 +29,13 @@ class PreferencesRepository(private val context: Context) {
         val RADAR_SPECTRUM = booleanPreferencesKey("radar_spectrum_enabled")
         val TERRAIN_3D = booleanPreferencesKey("terrain_3d_enabled")
         val TRACK_UP = booleanPreferencesKey("track_up_enabled")
+        val WEATHER_RADAR = booleanPreferencesKey("weather_radar_enabled")
+        val SIGMET_OVERLAY = booleanPreferencesKey("sigmet_overlay_enabled")
+        val AIRSPACE_OVERLAY = booleanPreferencesKey("airspace_overlay_enabled")
         val OVERHEAD_WATCH = booleanPreferencesKey("overhead_watch_enabled")
         val OVERHEAD_RADIUS_NM = intPreferencesKey("overhead_watch_radius_nm")
         val SQUAWK_ALERTS = booleanPreferencesKey("squawk_alerts_enabled")
+        val SAVED_TAKEOFF_ALERTS = booleanPreferencesKey("saved_takeoff_alerts_enabled")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -52,9 +56,13 @@ class PreferencesRepository(private val context: Context) {
             radarSpectrumEnabled = prefs[Keys.RADAR_SPECTRUM] ?: false,
             terrain3dEnabled = prefs[Keys.TERRAIN_3D] ?: false,
             trackUpEnabled = prefs[Keys.TRACK_UP] ?: false,
+            weatherRadarEnabled = prefs[Keys.WEATHER_RADAR] ?: false,
+            sigmetOverlayEnabled = prefs[Keys.SIGMET_OVERLAY] ?: false,
+            airspaceOverlayEnabled = prefs[Keys.AIRSPACE_OVERLAY] ?: false,
             overheadWatchEnabled = prefs[Keys.OVERHEAD_WATCH] ?: false,
             overheadWatchRadiusNm = prefs[Keys.OVERHEAD_RADIUS_NM] ?: 25,
-            squawkAlertsEnabled = prefs[Keys.SQUAWK_ALERTS] ?: true
+            squawkAlertsEnabled = prefs[Keys.SQUAWK_ALERTS] ?: true,
+            savedTakeoffAlertsEnabled = prefs[Keys.SAVED_TAKEOFF_ALERTS] ?: true
         )
     }
 
@@ -98,6 +106,18 @@ class PreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.TRACK_UP] = enabled }
     }
 
+    suspend fun setWeatherRadarEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.WEATHER_RADAR] = enabled }
+    }
+
+    suspend fun setSigmetOverlayEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SIGMET_OVERLAY] = enabled }
+    }
+
+    suspend fun setAirspaceOverlayEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.AIRSPACE_OVERLAY] = enabled }
+    }
+
     suspend fun setOverheadWatchEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.OVERHEAD_WATCH] = enabled }
     }
@@ -108,5 +128,9 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setSquawkAlertsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.SQUAWK_ALERTS] = enabled }
+    }
+
+    suspend fun setSavedTakeoffAlertsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SAVED_TAKEOFF_ALERTS] = enabled }
     }
 }

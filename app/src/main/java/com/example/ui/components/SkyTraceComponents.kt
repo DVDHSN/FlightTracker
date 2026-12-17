@@ -1,10 +1,23 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,11 +55,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
@@ -62,6 +80,7 @@ import com.example.ui.theme.SignalOrange
 import com.example.ui.theme.SkyTraceMonoStyles
 import com.example.ui.theme.SurfaceContainer
 import com.example.ui.theme.SurfaceContainerHigh
+import com.example.ui.theme.SurfaceContainerHighest
 import com.example.ui.theme.SurfaceContainerLow
 
 enum class TopLevelTab(
@@ -94,31 +113,56 @@ fun SkyTraceBottomNavBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             TopLevelTab.entries.forEach { tab ->
                 val selected = tab == currentTab
                 val contentColor by animateColorAsState(
                     targetValue = if (selected) PrimaryWhite else OnSurfaceVariantZinc,
+                    animationSpec = tween(180),
                     label = "nav_color"
+                )
+                val pillColor by animateColorAsState(
+                    targetValue = if (selected) SurfaceContainerHighest else Color.Transparent,
+                    animationSpec = tween(200),
+                    label = "nav_pill"
+                )
+                val iconScale by animateFloatAsState(
+                    targetValue = if (selected) 1.08f else 1.0f,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                    label = "nav_scale"
                 )
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp)
+                        .height(54.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable { onSelectTab(tab) }
                         .testTag(tab.testTag),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        imageVector = if (selected) tab.filledIcon else tab.outlinedIcon,
-                        contentDescription = tab.label,
-                        tint = contentColor,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .width(46.dp)
+                            .height(28.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(pillColor),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (selected) tab.filledIcon else tab.outlinedIcon,
+                            contentDescription = tab.label,
+                            tint = contentColor,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
+                        )
+                    }
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = tab.label,
@@ -139,17 +183,29 @@ fun SkyTraceSearchField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     activeBorder: Boolean = false,
+    containerColor: Color = SurfaceContainer,
     onSubmit: () -> Unit = {},
     trailingContent: (@Composable RowScope.() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val borderColor = if (activeBorder || value.isNotEmpty()) PrimaryWhite else OutlineVariantBorder
+    var isFocused by remember { mutableStateOf(false) }
+    val borderColor by animateColorAsState(
+        targetValue = if (activeBorder || isFocused || value.isNotEmpty()) PrimaryWhite else OutlineVariantBorder,
+        animationSpec = tween(180),
+        label = "search_border"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (activeBorder || isFocused) PrimaryWhite else OnSurfaceVariantZinc,
+        animationSpec = tween(180),
+        label = "search_icon"
+    )
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp),
         shape = RoundedCornerShape(16.dp),
-        color = SurfaceContainer,
+        color = containerColor,
         border = BorderStroke(1.dp, borderColor)
     ) {
         Row(
@@ -162,7 +218,7 @@ fun SkyTraceSearchField(
             Icon(
                 imageVector = Icons.Outlined.Search,
                 contentDescription = null,
-                tint = if (activeBorder) PrimaryWhite else OnSurfaceVariantZinc,
+                tint = iconTint,
                 modifier = Modifier.size(20.dp)
             )
             Box(
@@ -186,7 +242,9 @@ fun SkyTraceSearchField(
                     cursorBrush = SolidColor(PrimaryWhite),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { isFocused = it.isFocused }
                 )
             }
             if (trailingContent != null) {
@@ -202,25 +260,55 @@ fun FilterChipPill(
     selected: Boolean,
     onClick: () -> Unit,
     testTag: String,
+    compact: Boolean = false,
+    containerColor: Color = SurfaceContainer,
     modifier: Modifier = Modifier
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        label = "chip_press"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) PrimaryWhite else containerColor,
+        animationSpec = tween(160),
+        label = "chip_bg"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (selected) OnPrimaryObsidian else OnSurfaceVariantZinc,
+        animationSpec = tween(160),
+        label = "chip_text"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) PrimaryWhite else OutlineVariantBorder,
+        animationSpec = tween(160),
+        label = "chip_border"
+    )
+
     Surface(
         modifier = modifier
-            .height(36.dp)
+            .height(if (compact) 32.dp else 36.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .testTag(testTag),
         shape = RoundedCornerShape(999.dp),
-        color = if (selected) PrimaryWhite else SurfaceContainer,
-        border = if (selected) null else BorderStroke(1.dp, OutlineVariantBorder),
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor),
+        interactionSource = interactionSource,
         onClick = onClick
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 14.dp),
+            modifier = Modifier.padding(horizontal = if (compact) 12.dp else 14.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) OnPrimaryObsidian else OnSurfaceVariantZinc,
+                color = textColor,
                 maxLines = 1
             )
         }
@@ -232,12 +320,56 @@ fun LiveSignalDot(
     isLive: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .size(8.dp)
-            .clip(CircleShape)
-            .background(if (isLive) SignalOrange else OutlineVariantBorder)
-    )
+    if (isLive) {
+        val transition = rememberInfiniteTransition(label = "live_pulse")
+        val pulseScale by transition.animateFloat(
+            initialValue = 1.0f,
+            targetValue = 1.85f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1500),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "pulse_scale"
+        )
+        val pulseAlpha by transition.animateFloat(
+            initialValue = 0.55f,
+            targetValue = 0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1500),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "pulse_alpha"
+        )
+        Box(
+            modifier = modifier.size(12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .graphicsLayer {
+                        scaleX = pulseScale
+                        scaleY = pulseScale
+                        alpha = pulseAlpha
+                    }
+                    .clip(CircleShape)
+                    .background(SignalOrange)
+            )
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(SignalOrange)
+            )
+        }
+    } else {
+        Box(
+            modifier = modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(OutlineVariantBorder)
+        )
+    }
 }
 
 @Composable
@@ -275,12 +407,25 @@ fun PrimaryActionButton(
     minHeightDp: Int = 48,
     modifier: Modifier = Modifier
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        label = "primary_btn_scale"
+    )
+
     Surface(
         modifier = modifier
             .height(minHeightDp.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .testTag(testTag),
         shape = RoundedCornerShape(12.dp),
         color = PrimaryWhite,
+        interactionSource = interactionSource,
         onClick = onClick
     ) {
         Row(
@@ -325,13 +470,26 @@ fun SecondaryActionButton(
     isActive: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        label = "secondary_btn_scale"
+    )
+
     Surface(
         modifier = modifier
             .height(48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .testTag(testTag),
         shape = RoundedCornerShape(12.dp),
         color = if (isActive) SignalOrange.copy(alpha = 0.16f) else SurfaceContainerHigh,
         border = BorderStroke(1.dp, if (isActive) SignalOrange else OutlineVariantBorder),
+        interactionSource = interactionSource,
         onClick = onClick
     ) {
         Row(

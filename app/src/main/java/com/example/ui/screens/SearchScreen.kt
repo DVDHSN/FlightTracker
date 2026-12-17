@@ -1,7 +1,16 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -42,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -84,6 +94,8 @@ private enum class SearchCategoryFilter(val label: String) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
+    query: String,
+    onQueryChange: (String) -> Unit,
     aircraftList: List<AircraftState>,
     airports: List<Airport>,
     aircraftMetadataMap: Map<String, AircraftMetadata>,
@@ -96,7 +108,6 @@ fun SearchScreen(
     onClearRecentSearches: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var query by remember { mutableStateOf("") }
     var activeFilter by remember { mutableStateOf(SearchCategoryFilter.ALL) }
 
     val closestOverhead = remember(aircraftList, referenceCenter) {
@@ -176,6 +187,12 @@ fun SearchScreen(
         }
     }
 
+    val nearbyAirportCounts = remember(aircraftList, matchingAirports) {
+        matchingAirports.associate { ap ->
+            ap.iata to UnitFormatters.countWithinNm(ap.latitude, ap.longitude, aircraftList, 35.0)
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -198,15 +215,15 @@ fun SearchScreen(
 
             SkyTraceSearchField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = onQueryChange,
                 placeholder = "Search callsign, reg, type, FL350, or airport…",
                 activeBorder = true,
                 onSubmit = { onRecordSearch(query) },
                 trailingContent = {
                     if (query.isNotEmpty()) {
                         IconButton(
-                            onClick = { query = "" },
-                            modifier = Modifier.size(36.dp)
+                            onClick = { onQueryChange("") },
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
@@ -339,44 +356,74 @@ fun SearchScreen(
                                             color = OutlineSilver
                                         )
                                     }
-                                    Canvas(
+                                    val beaconPulseTransition = rememberInfiniteTransition(label = "overhead_arc")
+                                    val pulseRadiusFactor by beaconPulseTransition.animateFloat(
+                                        initialValue = 1.0f,
+                                        targetValue = 2.1f,
+                                        animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Restart),
+                                        label = "arc_pulse_r"
+                                    )
+                                    val pulseAlpha by beaconPulseTransition.animateFloat(
+                                        initialValue = 0.45f,
+                                        targetValue = 0f,
+                                        animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Restart),
+                                        label = "arc_pulse_a"
+                                    )
+                                    Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(28.dp)
-                                    ) {
-                                        val w = size.width
-                                        val h = size.height
-                                        val fullPath = Path().apply {
-                                            moveTo(8.dp.toPx(), h - 6.dp.toPx())
-                                            quadraticBezierTo(w / 2f, -4.dp.toPx(), w - 8.dp.toPx(), h - 6.dp.toPx())
-                                        }
-                                        drawPath(
-                                            path = fullPath,
-                                            color = SurfaceContainerHighest,
-                                            style = Stroke(
-                                                width = 1.5.dp.toPx(),
-                                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))
-                                            )
-                                        )
-                                        val activePath = Path().apply {
-                                            moveTo(8.dp.toPx(), h - 6.dp.toPx())
-                                            quadraticBezierTo(w * 0.30f, 4.dp.toPx(), w * 0.54f, 9.dp.toPx())
-                                        }
-                                        drawPath(
-                                            path = activePath,
-                                            color = SignalOrange,
-                                            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                                        )
-                                        drawCircle(SignalOrange, 3.dp.toPx(), Offset(8.dp.toPx(), h - 6.dp.toPx()))
-                                        drawCircle(SurfaceContainerHighest, 3.dp.toPx(), Offset(w - 8.dp.toPx(), h - 6.dp.toPx()))
-                                        drawPlaneMarker(
-                                            center = Offset(w * 0.54f, 9.dp.toPx()),
-                                            headingDeg = 88f,
-                                            scale = 0.65f,
-                                            color = SignalOrange,
-                                            isSelected = false
-                                        )
-                                    }
+                                            .drawWithCache {
+                                                val w = size.width
+                                                val h = size.height
+                                                val padX = 8.dp.toPx()
+                                                val baseY = h - 6.dp.toPx()
+                                                val dashEffect = PathEffect.dashPathEffect(
+                                                    floatArrayOf(3.dp.toPx(), 3.dp.toPx())
+                                                )
+                                                val fullPath = Path().apply {
+                                                    moveTo(padX, baseY)
+                                                    quadraticBezierTo(w / 2f, -4.dp.toPx(), w - padX, baseY)
+                                                }
+                                                val activePath = Path().apply {
+                                                    moveTo(padX, baseY)
+                                                    quadraticBezierTo(w * 0.30f, 4.dp.toPx(), w * 0.54f, 9.dp.toPx())
+                                                }
+                                                val fullStroke = Stroke(width = 1.5.dp.toPx(), pathEffect = dashEffect)
+                                                val activeStroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                                                val dotR = 3.dp.toPx()
+                                                val startCenter = Offset(padX, baseY)
+                                                val endCenter = Offset(w - padX, baseY)
+                                                val planeCenter = Offset(w * 0.54f, 9.dp.toPx())
+                                                val basePulseR = 7.dp.toPx()
+                                                onDrawBehind {
+                                                    drawPath(
+                                                        path = fullPath,
+                                                        color = SurfaceContainerHighest,
+                                                        style = fullStroke
+                                                    )
+                                                    drawPath(
+                                                        path = activePath,
+                                                        color = SignalOrange,
+                                                        style = activeStroke
+                                                    )
+                                                    drawCircle(SignalOrange, dotR, startCenter)
+                                                    drawCircle(SurfaceContainerHighest, dotR, endCenter)
+                                                    drawCircle(
+                                                        color = SignalOrange.copy(alpha = pulseAlpha),
+                                                        radius = basePulseR * pulseRadiusFactor,
+                                                        center = planeCenter
+                                                    )
+                                                    drawPlaneMarker(
+                                                        center = planeCenter,
+                                                        headingDeg = 88f,
+                                                        scale = 0.65f,
+                                                        color = SignalOrange,
+                                                        isSelected = false
+                                                    )
+                                                }
+                                            }
+                                    )
                                     Column(horizontalAlignment = Alignment.End) {
                                         Text(
                                             text = UnitFormatters.formatSpeed(closestOverhead.velocityMps, preferences.speedUnit),
@@ -429,7 +476,7 @@ fun SearchScreen(
                                     shape = RoundedCornerShape(12.dp),
                                     color = SurfaceContainer,
                                     border = BorderStroke(1.dp, OutlineVariantBorder),
-                                    onClick = { query = item.query }
+                                    onClick = { onQueryChange(item.query) }
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -473,14 +520,13 @@ fun SearchScreen(
                         if (query.isNotBlank()) onRecordSearch(query)
                         else onRecordSearch(ac.displayCallsign)
                         onSelectAircraft(ac)
-                    }
+                    },
+                    modifier = Modifier.animateItem()
                 )
             }
 
             items(matchingAirports, key = { "ap_${it.iata}" }) { ap ->
-                val nearbyCount = aircraftList.count {
-                    UnitFormatters.distanceNauticalMiles(ap.latitude, ap.longitude, it.latitude, it.longitude) <= 35.0
-                }
+                val nearbyCount = nearbyAirportCounts[ap.iata] ?: 0
                 SearchAirportRow(
                     airport = ap,
                     nearbyFlights = nearbyCount,
@@ -488,7 +534,8 @@ fun SearchScreen(
                         if (query.isNotBlank()) onRecordSearch(query)
                         else onRecordSearch(ap.iata)
                         onSelectAirport(ap)
-                    }
+                    },
+                    modifier = Modifier.animateItem()
                 )
             }
 
@@ -534,7 +581,8 @@ private fun SearchFlightRow(
     aircraft: AircraftState,
     metadata: AircraftMetadata?,
     preferences: UserPreferences,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val subLine = listOfNotNull(
         metadata?.typeCode ?: metadata?.modelName,
@@ -544,7 +592,7 @@ private fun SearchFlightRow(
     ).joinToString(" · ")
 
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("search_flight_row_${aircraft.icao24}"),
         shape = RoundedCornerShape(12.dp),
@@ -626,10 +674,11 @@ private fun SearchFlightRow(
 private fun SearchAirportRow(
     airport: Airport,
     nearbyFlights: Int,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("search_airport_row_${airport.iata}"),
         shape = RoundedCornerShape(12.dp),

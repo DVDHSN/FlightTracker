@@ -3,6 +3,10 @@ package com.example.data.remote
 import com.example.domain.model.AircraftMetadata
 import com.example.domain.model.AirportFlight
 import com.example.domain.model.MetarReport
+import com.example.domain.model.SigmetAdvisory
+import com.example.domain.model.SigmetPoint
+import com.example.domain.model.TafForecastPeriod
+import com.example.domain.model.TafReport
 import com.squareup.moshi.JsonReader
 import okio.Buffer
 
@@ -178,6 +182,240 @@ object AviationParsers {
             results
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    fun parseTafResponse(json: String): List<TafReport> {
+        if (json.isBlank()) return emptyList()
+        return try {
+            val reader = JsonReader.of(Buffer().writeUtf8(json))
+            if (reader.peek() != JsonReader.Token.BEGIN_ARRAY) return emptyList()
+            val results = mutableListOf<TafReport>()
+            reader.beginArray()
+            while (reader.hasNext()) {
+                if (reader.peek() != JsonReader.Token.BEGIN_OBJECT) {
+                    reader.skipValue()
+                    continue
+                }
+                var icaoId: String? = null
+                var rawTaf: String? = null
+                var issueTime: Long? = null
+                val periods = mutableListOf<TafForecastPeriod>()
+
+                reader.beginObject()
+                while (reader.hasNext()) {
+                    when (reader.nextName()) {
+                        "icaoId" -> icaoId = reader.nextStringOrNull()
+                        "rawTAF" -> rawTaf = reader.nextStringOrNull()
+                        "issueTime" -> issueTime = reader.nextLongOrNull()
+                        "fcsts" -> {
+                            if (reader.peek() == JsonReader.Token.BEGIN_ARRAY) {
+                                reader.beginArray()
+                                while (reader.hasNext()) {
+                                    if (reader.peek() == JsonReader.Token.BEGIN_OBJECT) {
+                                        var tFrom = 0L
+                                        var tTo = 0L
+                                        var change: String? = null
+                                        var wdir: Int? = null
+                                        var wspd: Int? = null
+                                        var wgst: Int? = null
+                                        var visib: String? = null
+                                        var wx: String? = null
+                                        reader.beginObject()
+                                        while (reader.hasNext()) {
+                                            when (reader.nextName()) {
+                                                "timeFrom" -> tFrom = reader.nextLongOrNull() ?: 0L
+                                                "timeTo" -> tTo = reader.nextLongOrNull() ?: 0L
+                                                "fcstChange" -> change = reader.nextStringOrNull()
+                                                "wdir" -> wdir = reader.nextIntOrNull()
+                                                "wspd" -> wspd = reader.nextIntOrNull()
+                                                "wgst" -> wgst = reader.nextIntOrNull()
+                                                "visib" -> visib = reader.nextScalarAsStringOrNull()
+                                                "wxString" -> wx = reader.nextStringOrNull()
+                                                else -> reader.skipValue()
+                                            }
+                                        }
+                                        reader.endObject()
+                                        periods.add(
+                                            TafForecastPeriod(
+                                                timeFromSec = tFrom,
+                                                timeToSec = tTo,
+                                                changeIndicator = change,
+                                                windDirDeg = wdir,
+                                                windSpeedKt = wspd,
+                                                windGustKt = wgst,
+                                                visibilityStr = visib,
+                                                wxString = wx
+                                            )
+                                        )
+                                    } else {
+                                        reader.skipValue()
+                                    }
+                                }
+                                reader.endArray()
+                            } else {
+                                reader.skipValue()
+                            }
+                        }
+                        else -> reader.skipValue()
+                    }
+                }
+                reader.endObject()
+
+                if (!icaoId.isNullOrBlank() && !rawTaf.isNullOrBlank()) {
+                    results.add(
+                        TafReport(
+                            icaoId = icaoId.uppercase(),
+                            rawTaf = rawTaf,
+                            issueTimeSec = issueTime,
+                            periods = periods
+                        )
+                    )
+                }
+            }
+            reader.endArray()
+            results
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun parseSigmetsResponse(json: String): List<SigmetAdvisory> {
+        if (json.isBlank()) return emptyList()
+        return try {
+            val reader = JsonReader.of(Buffer().writeUtf8(json))
+            if (reader.peek() != JsonReader.Token.BEGIN_ARRAY) return emptyList()
+            val list = mutableListOf<SigmetAdvisory>()
+            reader.beginArray()
+            var index = 0
+            while (reader.hasNext()) {
+                if (reader.peek() != JsonReader.Token.BEGIN_OBJECT) {
+                    reader.skipValue()
+                    continue
+                }
+                var type = "SIGMET"
+                var hazard = "WEATHER"
+                var severity: String? = null
+                var raw = ""
+                var validTo: Long? = null
+                var seriesId: String? = null
+                val coords = mutableListOf<SigmetPoint>()
+
+                reader.beginObject()
+                while (reader.hasNext()) {
+                    when (reader.nextName()) {
+                        "airSigmetType" -> type = reader.nextStringOrNull() ?: type
+                        "hazard" -> hazard = reader.nextStringOrNull() ?: hazard
+                        "severity" -> severity = reader.nextScalarAsStringOrNull()
+                        "rawAirSigmet" -> raw = reader.nextStringOrNull() ?: ""
+                        "validTimeTo" -> validTo = reader.nextLongOrNull()
+                        "seriesId" -> seriesId = reader.nextStringOrNull()
+                        "coords" -> {
+                            if (reader.peek() == JsonReader.Token.BEGIN_ARRAY) {
+                                reader.beginArray()
+                                while (reader.hasNext()) {
+                                    if (reader.peek() == JsonReader.Token.BEGIN_OBJECT) {
+                                        var lat: Double? = null
+                                        var lon: Double? = null
+                                        reader.beginObject()
+                                        while (reader.hasNext()) {
+                                            when (reader.nextName()) {
+                                                "lat" -> lat = reader.nextDoubleOrNull()
+                                                "lon" -> lon = reader.nextDoubleOrNull()
+                                                else -> reader.skipValue()
+                                            }
+                                        }
+                                        reader.endObject()
+                                        if (lat != null && lon != null) {
+                                            coords.add(SigmetPoint(lat, lon))
+                                        }
+                                    } else {
+                                        reader.skipValue()
+                                    }
+                                }
+                                reader.endArray()
+                            } else {
+                                reader.skipValue()
+                            }
+                        }
+                        else -> reader.skipValue()
+                    }
+                }
+                reader.endObject()
+
+                if (coords.size >= 3) {
+                    list.add(
+                        SigmetAdvisory(
+                            id = seriesId ?: "sigmet_${index++}",
+                            type = type.uppercase(),
+                            hazard = hazard.uppercase(),
+                            severity = severity,
+                            rawText = raw,
+                            coords = coords,
+                            validTimeToSec = validTo
+                        )
+                    )
+                }
+            }
+            reader.endArray()
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun parseRainViewerLatestTileUrl(json: String): String? {
+        if (json.isBlank()) return null
+        return try {
+            val reader = JsonReader.of(Buffer().writeUtf8(json))
+            var host: String? = null
+            var latestPath: String? = null
+
+            reader.beginObject()
+            while (reader.hasNext()) {
+                when (reader.nextName()) {
+                    "host" -> host = reader.nextStringOrNull()
+                    "radar" -> {
+                        if (reader.peek() == JsonReader.Token.BEGIN_OBJECT) {
+                            reader.beginObject()
+                            while (reader.hasNext()) {
+                                if (reader.nextName() == "past" && reader.peek() == JsonReader.Token.BEGIN_ARRAY) {
+                                    reader.beginArray()
+                                    while (reader.hasNext()) {
+                                        if (reader.peek() == JsonReader.Token.BEGIN_OBJECT) {
+                                            reader.beginObject()
+                                            while (reader.hasNext()) {
+                                                if (reader.nextName() == "path") {
+                                                    latestPath = reader.nextStringOrNull() ?: latestPath
+                                                } else {
+                                                    reader.skipValue()
+                                                }
+                                            }
+                                            reader.endObject()
+                                        } else {
+                                            reader.skipValue()
+                                        }
+                                    }
+                                    reader.endArray()
+                                } else {
+                                    reader.skipValue()
+                                }
+                            }
+                            reader.endObject()
+                        } else {
+                            reader.skipValue()
+                        }
+                    }
+                    else -> reader.skipValue()
+                }
+            }
+            reader.endObject()
+
+            if (!host.isNullOrBlank() && !latestPath.isNullOrBlank()) {
+                "${host.trimEnd('/')}$latestPath/256/{z}/{x}/{y}/2/1_1.png"
+            } else null
+        } catch (_: Exception) {
+            null
         }
     }
 

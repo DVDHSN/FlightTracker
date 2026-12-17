@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">SkyTrace</string>
+    <string name="app_name">FlightTracker</string>
     <string name="nav_map">Map</string>
     <string name="nav_search">Search</string>
     <string name="nav_airports">Airports</string>
@@ -38,5 +38,6 @@
     <string name="label_map_display">MAP DISPLAY</string>
 
     <string name="route_unavailable_notice">Origin, destination, and schedule are unavailable from live ADS-B telemetry for this flight. Live position and altitude are still updating.</string>
-    <string name="widget_description">Live SkyTrace radar traffic count and closest overhead flight.</string>
+    <string name="widget_description">Live FlightTracker radar traffic count and closest overhead flight.</string>
+    <string name="airport_widget_description">Live METAR weather, runway crosswind, and nearby traffic for your hub airport.</string>
 </resources>

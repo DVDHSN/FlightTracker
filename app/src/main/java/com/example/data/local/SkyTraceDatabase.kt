@@ -81,6 +81,8 @@ abstract class SkyTraceDatabase : RoomDatabase() {
                     "skytrace_db"
                 )
                     .addMigrations(MIGRATION_1_2)
+                    .fallbackToDestructiveMigration(true)
+                    .fallbackToDestructiveMigrationOnDowngrade(true)
                     .build()
                     .also { INSTANCE = it }
             }

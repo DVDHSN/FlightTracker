@@ -22,6 +22,20 @@ interface AviationEnrichmentApi {
         @Query("format") format: String = "json"
     ): Response<ResponseBody>
 
+    @GET("https://aviationweather.gov/api/data/taf")
+    suspend fun getTaf(
+        @Query("ids") icaoIds: String,
+        @Query("format") format: String = "json"
+    ): Response<ResponseBody>
+
+    @GET("https://aviationweather.gov/api/data/airsigmet")
+    suspend fun getSigmets(
+        @Query("format") format: String = "json"
+    ): Response<ResponseBody>
+
+    @GET("https://api.rainviewer.com/public/weather-maps.json")
+    suspend fun getRainViewerMaps(): Response<ResponseBody>
+
     companion object {
         fun create(): AviationEnrichmentApi {
             val client = OkHttpClient.Builder()
@@ -29,7 +43,7 @@ interface AviationEnrichmentApi {
                 .readTimeout(15, TimeUnit.SECONDS)
                 .addInterceptor { chain ->
                     val request = chain.request().newBuilder()
-                        .header("User-Agent", "SkyTrace-Android/2.4")
+                        .header("User-Agent", "FlightTracker-Android/2.5")
                         .build()
                     chain.proceed(request)
                 }

@@ -1,10 +1,16 @@
 package com.example.ui
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,6 +47,9 @@ private object Routes {
 
 @Composable
 fun SkyTraceApp(
+    isInPipMode: Boolean = false,
+    onEnterPip: () -> Unit = {},
+    onUpdateAutoPip: (Boolean) -> Unit = {},
     viewModel: SkyTraceViewModel = viewModel()
 ) {
     val navController = rememberNavController()
@@ -51,6 +60,7 @@ fun SkyTraceApp(
     val cameraCommand by viewModel.cameraCommand.collectAsStateWithLifecycle()
     val mapBearingDeg by viewModel.mapBearingDeg.collectAsStateWithLifecycle()
     val aircraftList by viewModel.displayedAircraft.collectAsStateWithLifecycle()
+    val stableAircraft by viewModel.stableAircraft.collectAsStateWithLifecycle()
     val selectedAircraft by viewModel.selectedAircraft.collectAsStateWithLifecycle()
     val selectedIcao24 by viewModel.selectedIcao24.collectAsStateWithLifecycle()
     val selectedMapAirportIata by viewModel.selectedMapAirportIata.collectAsStateWithLifecycle()
@@ -58,6 +68,7 @@ fun SkyTraceApp(
     val isFollowPausedByPan by viewModel.isFollowPausedByPan.collectAsStateWithLifecycle()
     val isSummaryCollapsed by viewModel.isSummaryCollapsed.collectAsStateWithLifecycle()
     val mapSearchQuery by viewModel.mapSearchQuery.collectAsStateWithLifecycle()
+    val searchScreenQuery by viewModel.searchScreenQuery.collectAsStateWithLifecycle()
     val trafficFilter by viewModel.trafficFilter.collectAsStateWithLifecycle()
     val measureMode by viewModel.measureMode.collectAsStateWithLifecycle()
     val measurePoints by viewModel.measurePoints.collectAsStateWithLifecycle()
@@ -77,6 +88,7 @@ fun SkyTraceApp(
     val airportBoards by viewModel.airportBoards.collectAsStateWithLifecycle()
     val aircraftRoutes by viewModel.aircraftRoutes.collectAsStateWithLifecycle()
     val airspaceAlerts by viewModel.airspaceAlerts.collectAsStateWithLifecycle()
+    val loadingEnrichmentIcaos by viewModel.loadingEnrichmentIcaos.collectAsStateWithLifecycle()
 
     val activeTab = when (currentRoute) {
         Routes.LIVE_MAP -> TopLevelTab.MAP
@@ -85,6 +97,15 @@ fun SkyTraceApp(
         Routes.SAVED -> TopLevelTab.SAVED
         Routes.SETTINGS -> TopLevelTab.SETTINGS
         else -> null
+    }
+
+    val isMapActive = currentRoute == null || currentRoute == Routes.LIVE_MAP
+    LaunchedEffect(isMapActive) {
+        viewModel.setMapSurfaceActive(isMapActive)
+    }
+
+    LaunchedEffect(isFollowingSelected, activeTab) {
+        onUpdateAutoPip(isFollowingSelected && activeTab == TopLevelTab.MAP)
     }
 
     fun navigateToTab(tab: TopLevelTab) {
@@ -105,7 +126,11 @@ fun SkyTraceApp(
         ) {
             NavHost(
                 navController = navController,
-                startDestination = Routes.LIVE_MAP
+                startDestination = Routes.LIVE_MAP,
+                enterTransition = { fadeIn(animationSpec = tween(150)) },
+                exitTransition = { fadeOut(animationSpec = tween(110)) },
+                popEnterTransition = { fadeIn(animationSpec = tween(150)) },
+                popExitTransition = { fadeOut(animationSpec = tween(110)) }
             ) {
                 composable(Routes.LIVE_MAP) {
                     val track = selectedAircraft?.let { sessionTrails[it.icao24].orEmpty() }.orEmpty()
@@ -142,8 +167,15 @@ fun SkyTraceApp(
                         measureMode = measureMode,
                         measurePoints = measurePoints,
                         ringCenter = referenceCenter,
+                        isInPipMode = isInPipMode,
+                        onEnterPip = onEnterPip,
+                        onToggleFollowSelected = viewModel::toggleFollowSelected,
                         onSearchQueryChange = viewModel::setMapSearchQuery,
-                        onOpenSearchScreen = { navigateToTab(TopLevelTab.SEARCH) },
+                        onOpenSearchScreen = {
+                            if (viewModel.submitMapSearch()) {
+                                navigateToTab(TopLevelTab.SEARCH)
+                            }
+                        },
                         onTrafficFilterChange = viewModel::setTrafficFilter,
                         onCameraIdle = viewModel::onMapCameraIdle,
                         onUserPanGesture = viewModel::onUserPanGesture,
@@ -186,7 +218,9 @@ fun SkyTraceApp(
 
                 composable(Routes.SEARCH) {
                     SearchScreen(
-                        aircraftList = aircraftList,
+                        query = searchScreenQuery,
+                        onQueryChange = viewModel::setSearchScreenQuery,
+                        aircraftList = stableAircraft,
                         airports = airports,
                         aircraftMetadataMap = aircraftMetadataMap,
                         recentSearches = recentSearches,
@@ -209,7 +243,7 @@ fun SkyTraceApp(
                 composable(Routes.AIRPORTS) {
                     AirportsScreen(
                         airports = airports,
-                        aircraftList = aircraftList,
+                        aircraftList = stableAircraft,
                         savedAirportCodes = savedAirportCodes,
                         metarMap = metarMap,
                         airportBoards = airportBoards,
@@ -235,7 +269,7 @@ fun SkyTraceApp(
                         savedAirportCodes = savedAirportCodes,
                         savedRegions = savedRegions,
                         recentlyViewed = recentlyViewed,
-                        liveAircraft = aircraftList,
+                        liveAircraft = stableAircraft,
                         allAirports = airports,
                         airspaceAlerts = airspaceAlerts,
                         preferences = preferences,
@@ -281,16 +315,31 @@ fun SkyTraceApp(
 
                 composable(
                     route = Routes.AIRCRAFT_DETAILS,
-                    arguments = listOf(navArgument("icao24") { type = NavType.StringType })
+                    arguments = listOf(navArgument("icao24") { type = NavType.StringType }),
+                    enterTransition = {
+                        slideInVertically(animationSpec = tween(260)) { it / 4 } + fadeIn(tween(220))
+                    },
+                    exitTransition = { fadeOut(tween(160)) },
+                    popEnterTransition = { fadeIn(tween(180)) },
+                    popExitTransition = {
+                        slideOutVertically(animationSpec = tween(220)) { it / 4 } + fadeOut(tween(180))
+                    }
                 ) { entry ->
                     val icao24 = entry.arguments?.getString("icao24").orEmpty()
-                    val aircraft = aircraftList.firstOrNull { it.icao24 == icao24 }
-                    val isSaved = savedAircraft.any { it.icao24 == icao24 }
+                    val aircraft = stableAircraft.firstOrNull { it.icao24.equals(icao24, ignoreCase = true) }
+                    val savedItem = savedAircraft.firstOrNull { it.icao24.equals(icao24, ignoreCase = true) }
+                    val recentItem = recentlyViewed.firstOrNull { it.icao24.equals(icao24, ignoreCase = true) }
+                    val isSaved = savedItem != null
                     val metadata = aircraftMetadataMap[icao24.lowercase()]
-                    val track = sessionTrails[icao24].orEmpty()
+                    val track = sessionTrails[icao24.lowercase()].orEmpty()
+                    val isLoadingMeta = loadingEnrichmentIcaos.contains(icao24.lowercase())
                     AircraftDetailsScreen(
+                        icao24 = icao24,
                         aircraft = aircraft,
+                        savedItem = savedItem,
+                        recentItem = recentItem,
                         metadata = metadata,
+                        isLoadingMetadata = isLoadingMeta,
                         trackPoints = track,
                         isSaved = isSaved,
                         isFollowing = isFollowingSelected && selectedIcao24 == icao24,
@@ -298,6 +347,7 @@ fun SkyTraceApp(
                         onLoadMetadata = viewModel::loadAircraftDetails,
                         onCollapse = { navController.popBackStack() },
                         onToggleSave = viewModel::toggleSaveAircraft,
+                        onRemoveSaved = viewModel::removeSavedAircraft,
                         onFollowOnMap = { ac ->
                             viewModel.toggleFollowSelected(ac)
                             navigateToTab(TopLevelTab.MAP)
@@ -310,18 +360,30 @@ fun SkyTraceApp(
 
                 composable(
                     route = Routes.FLIGHT_DETAILS,
-                    arguments = listOf(navArgument("icao24") { type = NavType.StringType })
+                    arguments = listOf(navArgument("icao24") { type = NavType.StringType }),
+                    enterTransition = {
+                        slideInVertically(animationSpec = tween(260)) { it / 4 } + fadeIn(tween(220))
+                    },
+                    exitTransition = { fadeOut(tween(160)) },
+                    popEnterTransition = { fadeIn(tween(180)) },
+                    popExitTransition = {
+                        slideOutVertically(animationSpec = tween(220)) { it / 4 } + fadeOut(tween(180))
+                    }
                 ) { entry ->
                     val icao24 = entry.arguments?.getString("icao24").orEmpty()
-                    val aircraft = aircraftList.firstOrNull { it.icao24 == icao24 }
-                    val isSaved = savedAircraft.any { it.icao24 == icao24 }
-                    val track = sessionTrails[icao24].orEmpty()
+                    val aircraft = stableAircraft.firstOrNull { it.icao24.equals(icao24, ignoreCase = true) }
+                    val savedItem = savedAircraft.firstOrNull { it.icao24.equals(icao24, ignoreCase = true) }
+                    val isSaved = savedItem != null
+                    val track = sessionTrails[icao24.lowercase()].orEmpty()
                     val metadata = aircraftMetadataMap[icao24.lowercase()]
                     val recentRoute = aircraftRoutes[icao24.lowercase()]
+                    val isLoadingMeta = loadingEnrichmentIcaos.contains(icao24.lowercase())
                     FlightDetailsScreen(
                         icao24 = icao24,
                         aircraft = aircraft,
+                        savedCallsign = savedItem?.callsign,
                         metadata = metadata,
+                        isLoadingMetadata = isLoadingMeta,
                         recentRoute = recentRoute,
                         trackPoints = track,
                         isSaved = isSaved,
@@ -338,7 +400,7 @@ fun SkyTraceApp(
             }
         }
 
-        if (activeTab != null) {
+        if (activeTab != null && !isInPipMode) {
             SkyTraceBottomNavBar(
                 currentTab = activeTab,
                 onSelectTab = ::navigateToTab

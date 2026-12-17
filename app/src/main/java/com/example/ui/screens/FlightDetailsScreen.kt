@@ -1,5 +1,15 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -31,6 +41,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -45,12 +56,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.AircraftMetadata
 import com.example.domain.model.AircraftState
@@ -80,7 +93,9 @@ import java.util.Locale
 fun FlightDetailsScreen(
     icao24: String,
     aircraft: AircraftState?,
+    savedCallsign: String? = null,
     metadata: AircraftMetadata?,
+    isLoadingMetadata: Boolean = false,
     recentRoute: AirportFlight?,
     trackPoints: List<TrackPoint>,
     isSaved: Boolean,
@@ -92,7 +107,9 @@ fun FlightDetailsScreen(
     modifier: Modifier = Modifier
 ) {
     LaunchedEffect(icao24) {
-        onLoadTrack(icao24)
+        if (icao24.isNotBlank()) {
+            onLoadTrack(icao24)
+        }
     }
 
     var playbackIndex by remember(trackPoints.size) {
@@ -126,6 +143,25 @@ fun FlightDetailsScreen(
     }
 
     val timeFormatter = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
+    val displayTitle = aircraft?.displayCallsign
+        ?: savedCallsign?.takeIf { it.isNotBlank() }
+        ?: icao24.uppercase()
+
+    val playButtonBorder by animateColorAsState(
+        targetValue = if (isPlaying) SignalOrange else OutlineVariantBorder,
+        animationSpec = tween(180),
+        label = "replay_border"
+    )
+    val playButtonTint by animateColorAsState(
+        targetValue = if (isPlaying) SignalOrange else PrimaryWhite,
+        animationSpec = tween(180),
+        label = "replay_tint"
+    )
+    val bookmarkBorder by animateColorAsState(
+        targetValue = if (isSaved) PrimaryWhite else OutlineVariantBorder,
+        animationSpec = tween(180),
+        label = "flight_bookmark_border"
+    )
 
     Column(
         modifier = modifier
@@ -152,7 +188,7 @@ fun FlightDetailsScreen(
                 ) {
                     Surface(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .testTag("flight_details_back_button"),
                         shape = CircleShape,
                         color = SurfaceContainer,
@@ -170,14 +206,20 @@ fun FlightDetailsScreen(
                     }
                     Column {
                         Text(
-                            text = aircraft?.displayCallsign ?: icao24.uppercase(),
+                            text = displayTitle,
                             style = MaterialTheme.typography.headlineMedium,
-                            color = PrimaryWhite
+                            color = PrimaryWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = metadata?.modelName ?: aircraft?.originCountry ?: "ADS-B Aircraft Telemetry",
+                            text = metadata?.modelName
+                                ?: aircraft?.originCountry
+                                ?: "ADS-B Aircraft Telemetry",
                             style = MaterialTheme.typography.bodySmall,
-                            color = OnSurfaceVariantZinc
+                            color = OnSurfaceVariantZinc,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -185,11 +227,11 @@ fun FlightDetailsScreen(
                 if (aircraft != null) {
                     Surface(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .testTag("flight_details_bookmark_button"),
                         shape = CircleShape,
                         color = SurfaceContainer,
-                        border = BorderStroke(1.dp, if (isSaved) PrimaryWhite else OutlineVariantBorder),
+                        border = BorderStroke(1.dp, bookmarkBorder),
                         onClick = { onToggleSave(aircraft) }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -206,6 +248,20 @@ fun FlightDetailsScreen(
         }
         HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
 
+        AnimatedVisibility(
+            visible = isLoadingMetadata,
+            enter = fadeIn(tween(150)) + expandVertically(tween(180)),
+            exit = fadeOut(tween(150)) + shrinkVertically(tween(180))
+        ) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp),
+                color = SignalOrange,
+                trackColor = SurfaceContainerHigh
+            )
+        }
+
         // MAIN CONTENT
         LazyColumn(
             modifier = Modifier
@@ -219,7 +275,10 @@ fun FlightDetailsScreen(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = SurfaceContainer,
-                    border = BorderStroke(1.dp, OutlineVariantBorder)
+                    border = BorderStroke(1.dp, OutlineVariantBorder),
+                    modifier = Modifier.animateContentSize(
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                    )
                 ) {
                     Column {
                         Box(
@@ -237,7 +296,7 @@ fun FlightDetailsScreen(
                             MapLibreMiniMap(
                                 centerLat = centerLat,
                                 centerLon = centerLon,
-                                zoom = 6.6f,
+                                zoom = if (playbackPoint != null || aircraft != null) 6.6f else 4.0f,
                                 focusAircraft = playbackAircraft,
                                 trailPoints = slicedTrack,
                                 showRings = false,
@@ -280,19 +339,19 @@ fun FlightDetailsScreen(
                             ) {
                                 Surface(
                                     modifier = Modifier
-                                        .size(38.dp)
+                                        .size(48.dp)
                                         .testTag("trail_replay_play_button"),
                                     shape = CircleShape,
                                     color = SurfaceContainerHigh,
-                                    border = BorderStroke(1.dp, if (isPlaying) SignalOrange else OutlineVariantBorder),
+                                    border = BorderStroke(1.dp, playButtonBorder),
                                     onClick = { isPlaying = !isPlaying }
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                                             contentDescription = if (isPlaying) "Pause trail replay" else "Play trail replay",
-                                            tint = if (isPlaying) SignalOrange else PrimaryWhite,
-                                            modifier = Modifier.size(18.dp)
+                                            tint = playButtonTint,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
@@ -341,7 +400,10 @@ fun FlightDetailsScreen(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = SurfaceContainer,
-                    border = BorderStroke(1.dp, OutlineVariantBorder)
+                    border = BorderStroke(1.dp, OutlineVariantBorder),
+                    modifier = Modifier.animateContentSize(
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                    )
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -358,11 +420,19 @@ fun FlightDetailsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("ICAO24 Hex", style = MaterialTheme.typography.bodySmall, color = OnSurfaceVariantZinc)
-                                Text((aircraft?.icao24 ?: icao24).uppercase(), style = SkyTraceMonoStyles.MonoMedium, color = PrimaryWhite)
+                                Text(
+                                    text = (aircraft?.icao24 ?: icao24).uppercase(),
+                                    style = SkyTraceMonoStyles.MonoMedium,
+                                    color = PrimaryWhite
+                                )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Registration", style = MaterialTheme.typography.bodySmall, color = OnSurfaceVariantZinc)
-                                Text(metadata?.registration ?: "Unavailable", style = SkyTraceMonoStyles.MonoMedium, color = PrimaryWhite)
+                                Text(
+                                    text = metadata?.registration ?: "Unavailable",
+                                    style = SkyTraceMonoStyles.MonoMedium,
+                                    color = PrimaryWhite
+                                )
                             }
                         }
                         Row(
@@ -371,11 +441,23 @@ fun FlightDetailsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Model / Type", style = MaterialTheme.typography.bodySmall, color = OnSurfaceVariantZinc)
-                                Text(metadata?.modelName ?: metadata?.typeCode ?: aircraft?.originCountry ?: "Unknown", style = MaterialTheme.typography.titleMedium, color = PrimaryWhite)
+                                Text(
+                                    text = metadata?.modelName ?: metadata?.typeCode ?: aircraft?.originCountry ?: "Unknown",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = PrimaryWhite,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Operator", style = MaterialTheme.typography.bodySmall, color = OnSurfaceVariantZinc)
-                                Text(metadata?.operatorName ?: aircraft?.originCountry ?: "Unavailable", style = MaterialTheme.typography.titleMedium, color = PrimaryWhite)
+                                Text(
+                                    text = metadata?.operatorName ?: aircraft?.originCountry ?: "Unavailable",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = PrimaryWhite,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -387,7 +469,10 @@ fun FlightDetailsScreen(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = if (recentRoute != null) SurfaceContainer else SurfaceContainerLow,
-                    border = BorderStroke(1.dp, OutlineVariantBorder)
+                    border = BorderStroke(1.dp, OutlineVariantBorder),
+                    modifier = Modifier.animateContentSize(
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                    )
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -440,7 +525,7 @@ fun FlightDetailsScreen(
                                         .size(20.dp)
                                 )
                                 Text(
-                                    text = "Origin, destination, and schedule are unavailable from live ADS-B telemetry for this flight. Live position and altitude are still updating.",
+                                    text = "Origin, destination, and schedule are unavailable from live ADS-B telemetry for this flight. Live position and altitude continue updating when in range.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = OnSurfaceVariantZinc
                                 )
@@ -516,11 +601,29 @@ fun FlightDetailsScreen(
                 }
             }
 
-            // ALTITUDE PROFILE SPARKLINE
+            // ALTITUDE PROFILE SPARKLINE (synchronized with Trail Replay cursor)
             item(key = "altitude_profile_card") {
-                val validPoints = trackPoints.filter { it.baroAltitudeMeters != null }
+                val validPoints = remember(trackPoints) {
+                    trackPoints.filter { it.baroAltitudeMeters != null }
+                }
+                val activeValidIdx = remember(playbackPoint, validPoints) {
+                    if (validPoints.isEmpty()) -1
+                    else if (playbackPoint == null) validPoints.lastIndex
+                    else {
+                        val exact = validPoints.indexOfFirst { it.timestampSec >= playbackPoint.timestampSec }
+                        if (exact >= 0) exact else validPoints.lastIndex
+                    }
+                }
                 val trendLabel = when {
-                    aircraft == null -> "Unavailable"
+                    aircraft == null && validPoints.size >= 2 -> {
+                        val delta = (validPoints.last().baroAltitudeMeters ?: 0.0) - (validPoints.first().baroAltitudeMeters ?: 0.0)
+                        when {
+                            delta > 150.0 -> "Climbing"
+                            delta < -150.0 -> "Descending"
+                            else -> "Level"
+                        }
+                    }
+                    aircraft == null -> "Offline"
                     aircraft.onGround -> "On Ground"
                     (aircraft.verticalRateMps ?: 0.0) > 1.5 -> "Climbing"
                     (aircraft.verticalRateMps ?: 0.0) < -1.5 -> "Descending"
@@ -529,7 +632,10 @@ fun FlightDetailsScreen(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = SurfaceContainer,
-                    border = BorderStroke(1.dp, OutlineVariantBorder)
+                    border = BorderStroke(1.dp, OutlineVariantBorder),
+                    modifier = Modifier.animateContentSize(
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                    )
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -560,7 +666,7 @@ fun FlightDetailsScreen(
                             Canvas(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(64.dp)
+                                    .height(72.dp)
                             ) {
                                 val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))
                                 drawLine(
@@ -579,25 +685,45 @@ fun FlightDetailsScreen(
                                 )
 
                                 val path = Path()
-                                var lastOffset = Offset.Zero
+                                var playheadOffset = Offset.Zero
                                 validPoints.forEachIndexed { idx, pt ->
                                     val x = (idx.toFloat() / (validPoints.size - 1).toFloat()) * size.width
                                     val normY = ((pt.baroAltitudeMeters!! - minAlt) / range).toFloat()
-                                    val y = size.height - (normY * (size.height - 16.dp.toPx()) + 8.dp.toPx())
+                                    val y = size.height - (normY * (size.height - 18.dp.toPx()) + 9.dp.toPx())
                                     val off = Offset(x, y)
                                     if (idx == 0) path.moveTo(off.x, off.y) else path.lineTo(off.x, off.y)
-                                    lastOffset = off
+                                    if (idx == activeValidIdx) {
+                                        playheadOffset = off
+                                    }
                                 }
                                 drawPath(
                                     path = path,
                                     color = SignalOrange,
                                     style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
                                 )
-                                drawCircle(SignalOrange, 3.5.dp.toPx(), lastOffset)
+
+                                if (activeValidIdx in validPoints.indices) {
+                                    drawLine(
+                                        color = PrimaryWhite.copy(alpha = 0.28f),
+                                        start = Offset(playheadOffset.x, 4.dp.toPx()),
+                                        end = Offset(playheadOffset.x, size.height - 4.dp.toPx()),
+                                        strokeWidth = 1.dp.toPx()
+                                    )
+                                    drawCircle(
+                                        color = SignalOrange.copy(alpha = 0.28f),
+                                        radius = 7.dp.toPx(),
+                                        center = playheadOffset
+                                    )
+                                    drawCircle(
+                                        color = PrimaryWhite,
+                                        radius = 3.5.dp.toPx(),
+                                        center = playheadOffset
+                                    )
+                                }
                             }
 
                             val firstAlt = validPoints.first().baroAltitudeMeters
-                            val lastAlt = validPoints.last().baroAltitudeMeters
+                            val activeAlt = validPoints.getOrNull(activeValidIdx)?.baroAltitudeMeters
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -608,9 +734,13 @@ fun FlightDetailsScreen(
                                     color = OutlineSilver
                                 )
                                 Text(
-                                    text = "Now · ${UnitFormatters.formatAltitude(lastAlt, preferences.altitudeUnit)}",
+                                    text = if (activeValidIdx == validPoints.lastIndex) {
+                                        "Now · ${UnitFormatters.formatAltitude(activeAlt, preferences.altitudeUnit)}"
+                                    } else {
+                                        "Cursor · ${UnitFormatters.formatAltitude(activeAlt, preferences.altitudeUnit)}"
+                                    },
                                     style = SkyTraceMonoStyles.MonoSmall,
-                                    color = OutlineSilver
+                                    color = PrimaryWhite
                                 )
                             }
                         } else {

@@ -19,6 +19,8 @@ import com.example.domain.model.AircraftState
 import com.example.domain.model.Airport
 import com.example.domain.model.TrackPoint
 import com.example.ui.theme.BackgroundObsidian
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -55,6 +57,15 @@ private const val MINI_LYR_FOCUS = "mini-focus-lyr"
 private const val MINI_IMG_FOCUS = "mini_plane_focus"
 private const val MINI_IMG_SPEC_LOW = "mini_plane_spec_low"
 private const val MINI_IMG_SPEC_MID = "mini_plane_spec_mid"
+
+private data class MiniMapPayload(
+    val ringsFc: FeatureCollection?,
+    val apFc: FeatureCollection,
+    val dotsFc: FeatureCollection,
+    val focusFc: FeatureCollection,
+    val pastFc: FeatureCollection?,
+    val fwdFc: FeatureCollection?
+)
 
 /**
  * TextureView-backed MapLibre + OpenFreeMap mini-map for embedded cards, previews,
@@ -95,29 +106,44 @@ fun MapLibreMiniMap(
 
     var mapRef by remember { mutableStateOf<MapLibreMap?>(null) }
     var loadedStyle by remember { mutableStateOf<Style?>(null) }
+    var isDisposed by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner, mapView) {
         val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                Lifecycle.Event.ON_STOP -> mapView.onStop()
-                Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
-                else -> Unit
+            if (isDisposed) return@LifecycleEventObserver
+            runCatching {
+                when (event) {
+                    Lifecycle.Event.ON_START -> mapView.onStart()
+                    Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                    Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                    Lifecycle.Event.ON_STOP -> mapView.onStop()
+                    Lifecycle.Event.ON_DESTROY -> {
+                        isDisposed = true
+                        loadedStyle = null
+                        mapRef = null
+                        mapView.onDestroy()
+                    }
+                    else -> Unit
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            isDisposed = true
+            loadedStyle = null
+            mapRef = null
             lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onPause()
-            mapView.onStop()
-            mapView.onDestroy()
+            runCatching {
+                mapView.onPause()
+                mapView.onStop()
+                mapView.onDestroy()
+            }
         }
     }
 
     LaunchedEffect(mapView) {
         mapView.getMapAsync { map ->
+            if (isDisposed) return@getMapAsync
             mapRef = map
             map.uiSettings.apply {
                 isCompassEnabled = false
@@ -136,9 +162,10 @@ fun MapLibreMiniMap(
                 .build()
 
             map.setStyle(Style.Builder().fromJson(OpenFreeMapStyle.STYLE_JSON)) { style ->
-                style.addImage(MINI_IMG_FOCUS, createPlaneBitmap(density.density, 0xFFFF4D2E.toInt(), selected = true))
-                style.addImage(MINI_IMG_SPEC_LOW, createPlaneBitmap(density.density, 0xFF38BDF8.toInt(), selected = true))
-                style.addImage(MINI_IMG_SPEC_MID, createPlaneBitmap(density.density, 0xFFA78BFA.toInt(), selected = true))
+                if (isDisposed) return@setStyle
+                style.addImage(MINI_IMG_FOCUS, SkyTraceSpriteCache.getPlaneBitmap(density.density, 0xFFFF4D2E.toInt(), selected = true))
+                style.addImage(MINI_IMG_SPEC_LOW, SkyTraceSpriteCache.getPlaneBitmap(density.density, 0xFF38BDF8.toInt(), selected = true))
+                style.addImage(MINI_IMG_SPEC_MID, SkyTraceSpriteCache.getPlaneBitmap(density.density, 0xFFA78BFA.toInt(), selected = true))
 
                 style.addSource(GeoJsonSource(MINI_SRC_RINGS))
                 style.addLayer(
@@ -209,26 +236,38 @@ fun MapLibreMiniMap(
                         PropertyFactory.textAllowOverlap(true)
                     )
                 )
-                loadedStyle = style
+                if (!isDisposed) {
+                    loadedStyle = style
+                }
             }
         }
     }
 
     LaunchedEffect(mapRef, centerLat, centerLon, zoom, terrain3dEnabled) {
+        if (isDisposed) return@LaunchedEffect
         val map = mapRef ?: return@LaunchedEffect
-        val targetPos = CameraPosition.Builder()
-            .target(LatLng(centerLat, centerLon))
-            .zoom(zoom.toDouble())
-            .tilt(if (terrain3dEnabled) 40.0 else 0.0)
-            .build()
-        map.moveCamera(CameraUpdateFactory.newCameraPosition(targetPos))
+        runCatching {
+            val targetPos = CameraPosition.Builder()
+                .target(LatLng(centerLat, centerLon))
+                .zoom(zoom.toDouble())
+                .tilt(if (terrain3dEnabled) 40.0 else 0.0)
+                .build()
+            if (!interactive && trailPoints.size >= 2) {
+                map.animateCamera(CameraUpdateFactory.newCameraPosition(targetPos), 360)
+            } else {
+                map.moveCamera(CameraUpdateFactory.newCameraPosition(targetPos))
+            }
+        }
     }
 
     LaunchedEffect(loadedStyle, terrain3dEnabled) {
+        if (isDisposed) return@LaunchedEffect
         val style = loadedStyle ?: return@LaunchedEffect
-        style.getLayer("buildings_3d")?.setProperties(
-            PropertyFactory.visibility(if (terrain3dEnabled) Property.VISIBLE else Property.NONE)
-        )
+        runCatching {
+            style.getLayer("buildings_3d")?.setProperties(
+                PropertyFactory.visibility(if (terrain3dEnabled) Property.VISIBLE else Property.NONE)
+            )
+        }
     }
 
     LaunchedEffect(
@@ -245,108 +284,134 @@ fun MapLibreMiniMap(
         showLabel,
         radarSpectrumEnabled
     ) {
+        if (isDisposed) return@LaunchedEffect
         val style = loadedStyle ?: return@LaunchedEffect
 
-        // Rings
-        style.getLayer(MINI_LYR_RINGS)?.setProperties(
-            PropertyFactory.visibility(if (showRings) Property.VISIBLE else Property.NONE)
-        )
-        if (showRings) {
-            val ringCenterLat = focusAirport?.latitude ?: focusAircraft?.latitude ?: centerLat
-            val ringCenterLon = focusAirport?.longitude ?: focusAircraft?.longitude ?: centerLon
-            val rings = listOf(ringRadiusNm * 0.5, ringRadiusNm).map { nm ->
-                Feature.fromGeometry(LineString.fromLngLats(buildCirclePoints(ringCenterLat, ringCenterLon, nm)))
-            }
-            style.getSourceAs<GeoJsonSource>(MINI_SRC_RINGS)?.setGeoJson(FeatureCollection.fromFeatures(rings))
-        }
-
-        // Focus Airport
-        val apFeatures = focusAirport?.let {
-            listOf(Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)))
-        }.orEmpty()
-        style.getSourceAs<GeoJsonSource>(MINI_SRC_AIRPORTS)?.setGeoJson(FeatureCollection.fromFeatures(apFeatures))
-
-        // Nearby aircraft dots
-        val dotFeatures = nearbyAircraft.take(60).mapIndexed { idx, ac ->
-            val alt = ac.effectiveAltitudeMeters ?: 0.0
-            val dotColor = when {
-                ac.isEmergencySquawk -> "#FF4D2E"
-                radarSpectrumEnabled && alt > 8500 -> "#FAFAFA"
-                radarSpectrumEnabled && alt > 3000 -> "#A78BFA"
-                radarSpectrumEnabled -> "#38BDF8"
-                idx == 0 && focusAircraft == null -> "#FF4D2E"
-                else -> "#FAFAFA"
-            }
-            Feature.fromGeometry(Point.fromLngLat(ac.longitude, ac.latitude)).apply {
-                addStringProperty("dotColor", dotColor)
-            }
-        }
-        style.getSourceAs<GeoJsonSource>(MINI_SRC_AIRCRAFT)?.setGeoJson(FeatureCollection.fromFeatures(dotFeatures))
-
-        // Focus aircraft + trail
-        val focusFeatures = focusAircraft?.let { ac ->
-            val alt = ac.effectiveAltitudeMeters ?: 0.0
-            val icon = when {
-                !radarSpectrumEnabled -> MINI_IMG_FOCUS
-                alt > 8500.0 -> MINI_IMG_FOCUS
-                alt > 3000.0 -> MINI_IMG_SPEC_MID
-                else -> MINI_IMG_SPEC_LOW
-            }
-            listOf(
-                Feature.fromGeometry(Point.fromLngLat(ac.longitude, ac.latitude)).apply {
-                    addStringProperty("icon", icon)
-                    addNumberProperty("heading", ac.trueTrackDeg ?: 0.0)
-                    addStringProperty("label", if (showLabel) ac.displayCallsign else "")
-                }
-            )
-        }.orEmpty()
-        style.getSourceAs<GeoJsonSource>(MINI_SRC_FOCUS)?.setGeoJson(FeatureCollection.fromFeatures(focusFeatures))
-
         val trailVisible = showTrail && (trailPoints.size >= 2 || focusAircraft?.trueTrackDeg != null)
-        style.getLayer(MINI_LYR_TRAIL)?.setProperties(
-            PropertyFactory.visibility(if (trailVisible) Property.VISIBLE else Property.NONE)
-        )
-        style.getLayer(MINI_LYR_TRAIL_FWD)?.setProperties(
-            PropertyFactory.visibility(if (trailVisible) Property.VISIBLE else Property.NONE)
-        )
 
-        if (trailVisible) {
-            val pastPts = mutableListOf<Point>()
-            if (trailPoints.size >= 2) {
-                trailPoints.forEach { pastPts.add(Point.fromLngLat(it.longitude, it.latitude)) }
-                if (focusAircraft != null) {
+        val (ringsFc, apFc, dotsFc, focusFc, trailPastFc, trailFwdFc) = withContext(Dispatchers.Default) {
+            val rFc = if (showRings) {
+                val ringCenterLat = focusAirport?.latitude ?: focusAircraft?.latitude ?: centerLat
+                val ringCenterLon = focusAirport?.longitude ?: focusAircraft?.longitude ?: centerLon
+                val rings = listOf(ringRadiusNm * 0.5, ringRadiusNm).map { nm ->
+                    Feature.fromGeometry(LineString.fromLngLats(buildCirclePoints(ringCenterLat, ringCenterLon, nm, steps = 48)))
+                }
+                FeatureCollection.fromFeatures(rings)
+            } else null
+
+            val apFeatures = focusAirport?.let {
+                listOf(Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)))
+            }.orEmpty()
+
+            val dotFeatures = nearbyAircraft.take(50).mapIndexed { idx, ac ->
+                val alt = ac.effectiveAltitudeMeters ?: 0.0
+                val dotColor = when {
+                    ac.isEmergencySquawk -> "#FF4D2E"
+                    radarSpectrumEnabled && alt > 8500 -> "#FAFAFA"
+                    radarSpectrumEnabled && alt > 3000 -> "#A78BFA"
+                    radarSpectrumEnabled -> "#38BDF8"
+                    idx == 0 && focusAircraft == null -> "#FF4D2E"
+                    else -> "#FAFAFA"
+                }
+                Feature.fromGeometry(Point.fromLngLat(ac.longitude, ac.latitude)).apply {
+                    addStringProperty("dotColor", dotColor)
+                }
+            }
+
+            val focusFeatures = focusAircraft?.let { ac ->
+                val alt = ac.effectiveAltitudeMeters ?: 0.0
+                val icon = when {
+                    !radarSpectrumEnabled -> MINI_IMG_FOCUS
+                    alt > 8500.0 -> MINI_IMG_FOCUS
+                    alt > 3000.0 -> MINI_IMG_SPEC_MID
+                    else -> MINI_IMG_SPEC_LOW
+                }
+                listOf(
+                    Feature.fromGeometry(Point.fromLngLat(ac.longitude, ac.latitude)).apply {
+                        addStringProperty("icon", icon)
+                        addNumberProperty("heading", ac.trueTrackDeg ?: 0.0)
+                        addStringProperty("label", if (showLabel) ac.displayCallsign else "")
+                    }
+                )
+            }.orEmpty()
+
+            var pastFc: FeatureCollection? = null
+            var fwdFc: FeatureCollection? = null
+            if (trailVisible) {
+                val pastPts = ArrayList<Point>(minOf(100, trailPoints.size) + 2)
+                if (trailPoints.size >= 2) {
+                    val step = (trailPoints.size / 90).coerceAtLeast(1)
+                    var i = 0
+                    while (i < trailPoints.size) {
+                        val tp = trailPoints[i]
+                        pastPts.add(Point.fromLngLat(tp.longitude, tp.latitude))
+                        i += step
+                    }
+                    if (step > 1) {
+                        val lastTp = trailPoints.last()
+                        pastPts.add(Point.fromLngLat(lastTp.longitude, lastTp.latitude))
+                    }
+                    if (focusAircraft != null) {
+                        pastPts.add(Point.fromLngLat(focusAircraft.longitude, focusAircraft.latitude))
+                    }
+                } else if (focusAircraft?.trueTrackDeg != null) {
+                    val back = destinationPoint(
+                        focusAircraft.latitude,
+                        focusAircraft.longitude,
+                        (focusAircraft.trueTrackDeg + 180.0) % 360.0,
+                        22.0
+                    )
+                    pastPts.add(Point.fromLngLat(back.lon, back.lat))
                     pastPts.add(Point.fromLngLat(focusAircraft.longitude, focusAircraft.latitude))
                 }
-            } else if (focusAircraft?.trueTrackDeg != null) {
-                val back = destinationPoint(
-                    focusAircraft.latitude,
-                    focusAircraft.longitude,
-                    (focusAircraft.trueTrackDeg + 180.0) % 360.0,
-                    22.0
-                )
-                pastPts.add(Point.fromLngLat(back.lon, back.lat))
-                pastPts.add(Point.fromLngLat(focusAircraft.longitude, focusAircraft.latitude))
-            }
-            style.getSourceAs<GeoJsonSource>(MINI_SRC_TRAIL)?.setGeoJson(
-                if (pastPts.size >= 2) {
+                pastFc = if (pastPts.size >= 2) {
                     FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(LineString.fromLngLats(pastPts))))
                 } else FeatureCollection.fromFeatures(emptyList())
-            )
 
-            val fwdList = if (focusAircraft != null && focusAircraft.trueTrackDeg != null && !focusAircraft.onGround) {
-                val fwd = destinationPoint(focusAircraft.latitude, focusAircraft.longitude, focusAircraft.trueTrackDeg, 26.0)
-                listOf(
-                    Feature.fromGeometry(
-                        LineString.fromLngLats(
-                            listOf(
-                                Point.fromLngLat(focusAircraft.longitude, focusAircraft.latitude),
-                                Point.fromLngLat(fwd.lon, fwd.lat)
+                val fwdList = if (focusAircraft != null && focusAircraft.trueTrackDeg != null && !focusAircraft.onGround) {
+                    val fwd = destinationPoint(focusAircraft.latitude, focusAircraft.longitude, focusAircraft.trueTrackDeg, 26.0)
+                    listOf(
+                        Feature.fromGeometry(
+                            LineString.fromLngLats(
+                                listOf(
+                                    Point.fromLngLat(focusAircraft.longitude, focusAircraft.latitude),
+                                    Point.fromLngLat(fwd.lon, fwd.lat)
+                                )
                             )
                         )
                     )
-                )
-            } else emptyList()
-            style.getSourceAs<GeoJsonSource>(MINI_SRC_TRAIL_FWD)?.setGeoJson(FeatureCollection.fromFeatures(fwdList))
+                } else emptyList()
+                fwdFc = FeatureCollection.fromFeatures(fwdList)
+            }
+
+            MiniMapPayload(
+                ringsFc = rFc,
+                apFc = FeatureCollection.fromFeatures(apFeatures),
+                dotsFc = FeatureCollection.fromFeatures(dotFeatures),
+                focusFc = FeatureCollection.fromFeatures(focusFeatures),
+                pastFc = pastFc,
+                fwdFc = fwdFc
+            )
+        }
+
+        if (isDisposed) return@LaunchedEffect
+        runCatching {
+            style.getLayer(MINI_LYR_RINGS)?.setProperties(
+                PropertyFactory.visibility(if (showRings) Property.VISIBLE else Property.NONE)
+            )
+            ringsFc?.let { style.getSourceAs<GeoJsonSource>(MINI_SRC_RINGS)?.setGeoJson(it) }
+            style.getSourceAs<GeoJsonSource>(MINI_SRC_AIRPORTS)?.setGeoJson(apFc)
+            style.getSourceAs<GeoJsonSource>(MINI_SRC_AIRCRAFT)?.setGeoJson(dotsFc)
+            style.getSourceAs<GeoJsonSource>(MINI_SRC_FOCUS)?.setGeoJson(focusFc)
+
+            style.getLayer(MINI_LYR_TRAIL)?.setProperties(
+                PropertyFactory.visibility(if (trailVisible) Property.VISIBLE else Property.NONE)
+            )
+            style.getLayer(MINI_LYR_TRAIL_FWD)?.setProperties(
+                PropertyFactory.visibility(if (trailVisible) Property.VISIBLE else Property.NONE)
+            )
+            trailPastFc?.let { style.getSourceAs<GeoJsonSource>(MINI_SRC_TRAIL)?.setGeoJson(it) }
+            trailFwdFc?.let { style.getSourceAs<GeoJsonSource>(MINI_SRC_TRAIL_FWD)?.setGeoJson(it) }
         }
     }
 

@@ -99,7 +99,7 @@ private fun SkyTraceWidgetContent(snapshot: WidgetSnapshot) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "SKYTRACE RADAR",
+                text = "FLIGHTTRACKER RADAR",
                 style = TextStyle(
                     color = zinc,
                     fontSize = 10.sp,

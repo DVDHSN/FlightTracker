@@ -104,3 +104,15 @@ interface MetarDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: MetarCacheEntity)
 }
+
+@Dao
+interface SpottedLogDao {
+    @Query("SELECT * FROM spotted_logs ORDER BY spottedAtMillis DESC")
+    fun observeAll(): Flow<List<SpottedLogEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: SpottedLogEntity)
+
+    @Query("DELETE FROM spotted_logs WHERE id = :id")
+    suspend fun deleteById(id: String)
+}

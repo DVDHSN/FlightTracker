@@ -1,6 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,7 +25,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.Bookmark
@@ -119,7 +127,15 @@ fun AirportsScreen(
     }
 
     val nearestHub = sortedAirports.firstOrNull { it.isMajorHub } ?: sortedAirports.firstOrNull()
-    val nearbyGrid = sortedAirports.filter { it.iata != nearestHub?.iata }.take(14)
+    val nearbyGrid = remember(sortedAirports, nearestHub) {
+        sortedAirports.filter { it.iata != nearestHub?.iata }.take(14)
+    }
+    val nearbyRows = remember(nearbyGrid) { nearbyGrid.chunked(2) }
+    val nearbyCounts = remember(aircraftList, nearbyGrid) {
+        nearbyGrid.associate { ap ->
+            ap.iata to UnitFormatters.countWithinNm(ap.latitude, ap.longitude, aircraftList, 35.0)
+        }
+    }
 
     LaunchedEffect(nearestHub?.icao) {
         nearestHub?.let(onLoadAirportEnrichment)
@@ -163,6 +179,21 @@ fun AirportsScreen(
                 value = filterQuery,
                 onValueChange = { filterQuery = it },
                 placeholder = "Filter global airports (IATA, city, country)…",
+                trailingContent = {
+                    if (filterQuery.isNotEmpty()) {
+                        IconButton(
+                            onClick = { filterQuery = "" },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Clear airport filter",
+                                tint = OnSurfaceVariantZinc,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                },
                 modifier = Modifier.testTag("airports_search_field")
             )
         }
@@ -176,14 +207,12 @@ fun AirportsScreen(
             if (nearestHub != null) {
                 item(key = "nearest_hub_${nearestHub.icao}") {
                     val nearbyAircraft = remember(aircraftList, nearestHub) {
-                        aircraftList.filter {
-                            UnitFormatters.distanceNauticalMiles(
-                                nearestHub.latitude,
-                                nearestHub.longitude,
-                                it.latitude,
-                                it.longitude
-                            ) <= 40.0
-                        }
+                        UnitFormatters.filterWithinNm(
+                            nearestHub.latitude,
+                            nearestHub.longitude,
+                            aircraftList,
+                            40.0
+                        )
                     }
                     val distNm = UnitFormatters.distanceNauticalMiles(
                         referenceCenter.lat,
@@ -352,27 +381,27 @@ fun AirportsScreen(
                     )
                 }
 
-                val rows = nearbyGrid.chunked(2)
-                items(rows.size) { rowIdx ->
-                    val pair = rows[rowIdx]
+                items(nearbyRows.size, key = { idx -> nearbyRows[idx].joinToString("_") { it.iata } }) { rowIdx ->
+                    val pair = nearbyRows[rowIdx]
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         pair.forEach { ap ->
-                            val dist = UnitFormatters.distanceNauticalMiles(
-                                referenceCenter.lat,
-                                referenceCenter.lon,
-                                ap.latitude,
-                                ap.longitude
-                            )
-                            val count = aircraftList.count {
-                                UnitFormatters.distanceNauticalMiles(ap.latitude, ap.longitude, it.latitude, it.longitude) <= 35.0
+                            val dist = remember(referenceCenter, ap) {
+                                UnitFormatters.distanceNauticalMiles(
+                                    referenceCenter.lat,
+                                    referenceCenter.lon,
+                                    ap.latitude,
+                                    ap.longitude
+                                )
                             }
                             NearbyAirportBentoCard(
                                 airport = ap,
                                 distanceText = UnitFormatters.formatDistance(dist, preferences.distanceUnit),
-                                flightsCount = count,
+                                flightsCount = nearbyCounts[ap.iata] ?: 0,
                                 metarCategory = metarMap[ap.icao.uppercase()]?.flightCategory,
                                 onClick = { inspectedAirport = ap },
                                 modifier = Modifier.weight(1f)
@@ -384,15 +413,41 @@ fun AirportsScreen(
                     }
                 }
             }
+
+            if (sortedAirports.isEmpty()) {
+                item(key = "empty_airports_filter") {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = SurfaceContainerLow,
+                        border = BorderStroke(1.dp, OutlineVariantBorder)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "No matching airports",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PrimaryWhite
+                            )
+                            Text(
+                                text = "Try searching by 3-letter IATA, 4-letter ICAO, city, or country.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OnSurfaceVariantZinc
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
     inspectedAirport?.let { ap ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val nearbyForSheet = remember(aircraftList, ap) {
-            aircraftList.filter {
-                UnitFormatters.distanceNauticalMiles(ap.latitude, ap.longitude, it.latitude, it.longitude) <= 40.0
-            }
+            UnitFormatters.filterWithinNm(ap.latitude, ap.longitude, aircraftList, 40.0)
         }
         val metar = metarMap[ap.icao.uppercase()]
         val board = airportBoards[ap.icao.uppercase()]
@@ -407,6 +462,7 @@ fun AirportsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -529,6 +585,7 @@ private fun MetarWeatherStrip(metar: MetarReport) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .animateContentSize()
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -597,6 +654,12 @@ private fun AirportOperationsBoard(
 ) {
     var activeTab by remember { mutableStateOf(AirportBoardTab.NEARBY) }
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.US) }
+    val liveInbound = remember(nearbyAircraft) {
+        nearbyAircraft.filter { !it.onGround && ((it.verticalRateMps ?: 0.0) < -1.0 || (it.effectiveAltitudeMeters ?: 99999.0) < 3200.0) }
+    }
+    val liveOutbound = remember(nearbyAircraft) {
+        nearbyAircraft.filter { !it.onGround && (it.verticalRateMps ?: 0.0) > 1.0 }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -606,12 +669,19 @@ private fun AirportOperationsBoard(
             AirportBoardTab.entries.forEach { tab ->
                 val countSuffix = when (tab) {
                     AirportBoardTab.NEARBY -> " (${nearbyAircraft.size})"
-                    AirportBoardTab.ARRIVALS -> board?.arrivals?.let { " (${it.size})" }.orEmpty()
-                    AirportBoardTab.DEPARTURES -> board?.departures?.let { " (${it.size})" }.orEmpty()
+                    AirportBoardTab.ARRIVALS -> {
+                        val c = board?.arrivals?.takeIf { it.isNotEmpty() }?.size ?: liveInbound.size
+                        if (c > 0) " ($c)" else ""
+                    }
+                    AirportBoardTab.DEPARTURES -> {
+                        val c = board?.departures?.takeIf { it.isNotEmpty() }?.size ?: liveOutbound.size
+                        if (c > 0) " ($c)" else ""
+                    }
                 }
                 FilterChipPill(
                     label = "${tab.label}$countSuffix",
                     selected = tab == activeTab,
+                    compact = true,
                     onClick = { activeTab = tab },
                     testTag = "airport_board_${airport.iata}_${tab.name.lowercase()}"
                 )
@@ -621,101 +691,143 @@ private fun AirportOperationsBoard(
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = SurfaceContainerLow,
-            border = BorderStroke(1.dp, OutlineVariantBorder)
+            border = BorderStroke(1.dp, OutlineVariantBorder),
+            modifier = Modifier.animateContentSize()
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                when (activeTab) {
-                    AirportBoardTab.NEARBY -> {
-                        if (nearbyAircraft.isEmpty()) {
-                            Text(
-                                text = "No live ADS-B traffic within 40 nm right now.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = OnSurfaceVariantZinc
-                            )
-                        } else {
-                            nearbyAircraft.take(5).forEach { ac ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { onSelectAircraft(ac) }
-                                        .padding(horizontal = 6.dp, vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column {
-                                        Text(
-                                            text = ac.displayCallsign,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = PrimaryWhite
-                                        )
-                                        Text(
-                                            text = "${ac.originCountry} · ${UnitFormatters.formatSpeed(ac.velocityMps, preferences.speedUnit)}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = OnSurfaceVariantZinc
+            AnimatedContent(
+                targetState = activeTab,
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                label = "airport_board_tab"
+            ) { tab ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    when (tab) {
+                        AirportBoardTab.NEARBY -> {
+                            if (nearbyAircraft.isEmpty()) {
+                                Text(
+                                    text = "No live ADS-B traffic within 40 nm right now.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OnSurfaceVariantZinc
+                                )
+                            } else {
+                                nearbyAircraft.take(5).forEach { ac ->
+                                    LiveAirportTrafficRow(ac = ac, preferences = preferences, onClick = { onSelectAircraft(ac) })
+                                }
+                            }
+                        }
+
+                        AirportBoardTab.ARRIVALS -> {
+                            val arrivals = board?.arrivals.orEmpty()
+                            when {
+                                arrivals.isNotEmpty() -> {
+                                    arrivals.take(6).forEach { flight ->
+                                        AirportFlightRow(
+                                            flight = flight,
+                                            airportIcao = airport.icao,
+                                            timeText = timeFormat.format(Date(flight.lastSeenSec * 1000L)),
+                                            isArrival = true
                                         )
                                     }
+                                }
+                                liveInbound.isNotEmpty() -> {
                                     Text(
-                                        text = UnitFormatters.formatAltitude(
-                                            ac.effectiveAltitudeMeters,
-                                            preferences.altitudeUnit,
-                                            ac.onGround
-                                        ),
+                                        text = "LIVE ADS-B INBOUND / APPROACH",
                                         style = SkyTraceMonoStyles.MonoSmall,
-                                        color = PrimaryWhite
+                                        color = OutlineSilver
+                                    )
+                                    liveInbound.take(5).forEach { ac ->
+                                        LiveAirportTrafficRow(ac = ac, preferences = preferences, onClick = { onSelectAircraft(ac) })
+                                    }
+                                }
+                                else -> {
+                                    Text(
+                                        text = board?.statusNote ?: "No recent arrivals or descending ADS-B traffic recorded nearby.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = OnSurfaceVariantZinc
                                     )
                                 }
                             }
                         }
-                    }
 
-                    AirportBoardTab.ARRIVALS -> {
-                        val arrivals = board?.arrivals.orEmpty()
-                        if (arrivals.isEmpty()) {
-                            Text(
-                                text = board?.statusNote ?: "No recent OpenSky arrivals recorded in the past 12h.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = OnSurfaceVariantZinc
-                            )
-                        } else {
-                            arrivals.take(6).forEach { flight ->
-                                AirportFlightRow(
-                                    flight = flight,
-                                    airportIcao = airport.icao,
-                                    timeText = timeFormat.format(Date(flight.lastSeenSec * 1000L)),
-                                    isArrival = true
-                                )
-                            }
-                        }
-                    }
-
-                    AirportBoardTab.DEPARTURES -> {
-                        val departures = board?.departures.orEmpty()
-                        if (departures.isEmpty()) {
-                            Text(
-                                text = board?.statusNote ?: "No recent OpenSky departures recorded in the past 12h.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = OnSurfaceVariantZinc
-                            )
-                        } else {
-                            departures.take(6).forEach { flight ->
-                                AirportFlightRow(
-                                    flight = flight,
-                                    airportIcao = airport.icao,
-                                    timeText = timeFormat.format(Date(flight.firstSeenSec * 1000L)),
-                                    isArrival = false
-                                )
+                        AirportBoardTab.DEPARTURES -> {
+                            val departures = board?.departures.orEmpty()
+                            when {
+                                departures.isNotEmpty() -> {
+                                    departures.take(6).forEach { flight ->
+                                        AirportFlightRow(
+                                            flight = flight,
+                                            airportIcao = airport.icao,
+                                            timeText = timeFormat.format(Date(flight.firstSeenSec * 1000L)),
+                                            isArrival = false
+                                        )
+                                    }
+                                }
+                                liveOutbound.isNotEmpty() -> {
+                                    Text(
+                                        text = "LIVE ADS-B CLIMBING / OUTBOUND",
+                                        style = SkyTraceMonoStyles.MonoSmall,
+                                        color = OutlineSilver
+                                    )
+                                    liveOutbound.take(5).forEach { ac ->
+                                        LiveAirportTrafficRow(ac = ac, preferences = preferences, onClick = { onSelectAircraft(ac) })
+                                    }
+                                }
+                                else -> {
+                                    Text(
+                                        text = board?.statusNote ?: "No recent departures or climbing ADS-B traffic recorded nearby.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = OnSurfaceVariantZinc
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LiveAirportTrafficRow(
+    ac: AircraftState,
+    preferences: UserPreferences,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column {
+            Text(
+                text = ac.displayCallsign,
+                style = MaterialTheme.typography.titleSmall,
+                color = PrimaryWhite
+            )
+            Text(
+                text = "${ac.originCountry} · ${UnitFormatters.formatSpeed(ac.velocityMps, preferences.speedUnit)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = OnSurfaceVariantZinc
+            )
+        }
+        Text(
+            text = UnitFormatters.formatAltitude(
+                ac.effectiveAltitudeMeters,
+                preferences.altitudeUnit,
+                ac.onGround
+            ),
+            style = SkyTraceMonoStyles.MonoSmall,
+            color = PrimaryWhite
+        )
     }
 }
 

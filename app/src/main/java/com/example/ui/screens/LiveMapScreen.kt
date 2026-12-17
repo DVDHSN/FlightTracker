@@ -4,18 +4,39 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.Looper
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +65,7 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LocalAirport
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Straighten
@@ -65,6 +87,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -157,10 +180,34 @@ fun LiveMapScreen(
     onToggleSummaryCollapsed: () -> Unit,
     onInspectAircraft: (String) -> Unit,
     onManualRefresh: () -> Unit,
+    isInPipMode: Boolean = false,
+    onEnterPip: () -> Unit = {},
+    onToggleFollowSelected: (AircraftState) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     var showLayersPopover by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showLayersPopover || measureMode || selectedMapAirport != null || selectedAircraft != null) {
+        when {
+            showLayersPopover -> showLayersPopover = false
+            measureMode -> onClearMeasure()
+            selectedMapAirport != null -> onDismissAirportSheet()
+            selectedAircraft != null -> onSelectAircraftIcao(null)
+        }
+    }
+
+    val resolveUserLocation: () -> Unit = {
+        val last = getBestLastKnownLocation(context)
+        if (last != null) {
+            onLocationObtained(last.first, last.second)
+        } else {
+            onRecenter()
+            requestFreshLocation(context) { lat, lon ->
+                onLocationObtained(lat, lon)
+            }
+        }
+    }
 
     val locationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -168,12 +215,7 @@ fun LiveMapScreen(
         val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (granted) {
-            val loc = getBestLastKnownLocation(context)
-            if (loc != null) {
-                onLocationObtained(loc.first, loc.second)
-            } else {
-                onRecenter()
-            }
+            resolveUserLocation()
         } else {
             onRecenter()
         }
@@ -204,29 +246,79 @@ fun LiveMapScreen(
             onSelectAirportIata = onSelectAirportIata,
             onZoomIntoCluster = onZoomIntoCluster,
             onAddMeasurePoint = onAddMeasurePoint,
+            isInPipMode = isInPipMode,
             modifier = Modifier.fillMaxSize()
         )
 
-        // TOP OVERLAY: Search Bar + Quick Filter Chips + Status & Measure Pills
+        if (isInPipMode) {
+            // Ultra-compact PiP telemetry badge
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(10.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = SurfaceContainer.copy(alpha = 0.88f),
+                border = BorderStroke(1.dp, OutlineVariantBorder)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LiveSignalDot(isLive = feedStatus is FeedStatus.Live)
+                    val tracked = selectedAircraft
+                    if (tracked != null) {
+                        Text(
+                            text = "${tracked.displayCallsign} · ${
+                                UnitFormatters.formatAltitude(
+                                    tracked.effectiveAltitudeMeters,
+                                    preferences.altitudeUnit,
+                                    tracked.onGround
+                                )
+                            } · ${UnitFormatters.formatSpeed(tracked.velocityMps, preferences.speedUnit)}",
+                            style = SkyTraceMonoStyles.MonoSmall,
+                            color = PrimaryWhite,
+                            maxLines = 1
+                        )
+                    } else {
+                        Text(
+                            text = "SKYTRACE RADAR · ${aircraftList.size} TRACKED",
+                            style = SkyTraceMonoStyles.MonoSmall,
+                            color = PrimaryWhite,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            return@Box
+        }
+
+        // TOP OVERLAY: Decluttered Frosted Search Bar + Filter Chips + Contextual Status Pills
+        val showSecondaryStatusRow = feedStatus !is FeedStatus.Live ||
+            (isFollowPausedByPan && selectedAircraft != null) ||
+            airspaceAlerts.isNotEmpty()
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             SkyTraceSearchField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
-                placeholder = "Search flight, airline, or airport…",
+                placeholder = "Search callsign, ICAO, or airport…",
+                containerColor = SurfaceContainer.copy(alpha = 0.90f),
                 onSubmit = onOpenSearchScreen,
                 trailingContent = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(
                             onClick = { onSearchQueryChange("") },
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(48.dp)
                                 .testTag("map_search_clear_button")
                         ) {
                             Icon(
@@ -236,6 +328,12 @@ fun LiveMapScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
+                    } else {
+                        CompactLiveBadge(
+                            feedStatus = feedStatus,
+                            isFollowing = isFollowingSelected,
+                            onRefreshClick = onManualRefresh
+                        )
                     }
                 },
                 modifier = Modifier.testTag("map_search_bar")
@@ -252,76 +350,96 @@ fun LiveMapScreen(
                     FilterChipPill(
                         label = filter.label,
                         selected = filter == trafficFilter,
+                        compact = true,
+                        containerColor = SurfaceContainer.copy(alpha = 0.88f),
                         onClick = { onTrafficFilterChange(filter) },
                         testTag = "traffic_filter_${filter.name}"
                     )
                 }
             }
 
-            // Status / Resume Follow / Overhead Alerts Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            // Contextual Status / Resume Follow / Overhead Alerts Row (hidden during clean live view)
+            AnimatedVisibility(
+                visible = showSecondaryStatusRow,
+                enter = fadeIn(tween(180)) + expandVertically(),
+                exit = fadeOut(tween(140)) + shrinkVertically()
             ) {
-                FeedStatusChip(
-                    feedStatus = feedStatus,
-                    isFollowing = isFollowingSelected,
-                    onRefreshClick = onManualRefresh
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (feedStatus !is FeedStatus.Live) {
+                        FeedStatusChip(
+                            feedStatus = feedStatus,
+                            isFollowing = isFollowingSelected,
+                            onRefreshClick = onManualRefresh
+                        )
+                    }
 
-                if (isFollowPausedByPan && selectedAircraft != null) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = SurfaceContainer.copy(alpha = 0.94f),
-                        border = BorderStroke(1.dp, SignalOrange),
-                        onClick = onResumeFollow,
-                        modifier = Modifier.testTag("resume_follow_pill")
+                    AnimatedVisibility(
+                        visible = isFollowPausedByPan && selectedAircraft != null,
+                        enter = fadeIn(tween(180)) + expandHorizontally(),
+                        exit = fadeOut(tween(150)) + shrinkHorizontally()
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = SurfaceContainer.copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, SignalOrange),
+                            onClick = onResumeFollow,
+                            modifier = Modifier.testTag("resume_follow_pill")
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CenterFocusStrong,
-                                contentDescription = "Resume follow",
-                                tint = SignalOrange,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = "RESUME",
-                                style = SkyTraceMonoStyles.MonoSmall,
-                                color = PrimaryWhite
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CenterFocusStrong,
+                                    contentDescription = "Resume follow",
+                                    tint = SignalOrange,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "RESUME",
+                                    style = SkyTraceMonoStyles.MonoSmall,
+                                    color = PrimaryWhite
+                                )
+                            }
                         }
                     }
-                }
 
-                if (airspaceAlerts.isNotEmpty()) {
-                    val topAlert = airspaceAlerts.first()
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = SurfaceContainer.copy(alpha = 0.94f),
-                        border = BorderStroke(1.dp, SignalOrange.copy(alpha = 0.7f)),
-                        onClick = { onSelectAircraftIcao(topAlert.icao24) }
+                    AnimatedVisibility(
+                        visible = airspaceAlerts.isNotEmpty(),
+                        enter = fadeIn(tween(180)) + expandHorizontally(),
+                        exit = fadeOut(tween(150)) + shrinkHorizontally()
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.WarningAmber,
-                                contentDescription = "Airspace alert",
-                                tint = SignalOrange,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = "${airspaceAlerts.size} ALERT${if (airspaceAlerts.size > 1) "S" else ""}",
-                                style = SkyTraceMonoStyles.MonoSmall,
-                                color = PrimaryWhite
-                            )
+                        val topAlert = airspaceAlerts.firstOrNull()
+                        if (topAlert != null) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = SurfaceContainer.copy(alpha = 0.92f),
+                                border = BorderStroke(1.dp, SignalOrange.copy(alpha = 0.7f)),
+                                onClick = { onSelectAircraftIcao(topAlert.icao24) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.WarningAmber,
+                                        contentDescription = "Airspace alert",
+                                        tint = SignalOrange,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "${airspaceAlerts.size} ALERT${if (airspaceAlerts.size > 1) "S" else ""}",
+                                        style = SkyTraceMonoStyles.MonoSmall,
+                                        color = PrimaryWhite
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -330,8 +448,8 @@ fun LiveMapScreen(
             // Great-Circle Measure Telemetry Pill
             AnimatedVisibility(
                 visible = measureMode || measurePoints.isNotEmpty(),
-                enter = fadeIn(),
-                exit = fadeOut()
+                enter = fadeIn(tween(180)) + expandVertically(),
+                exit = fadeOut(tween(140)) + shrinkVertically()
             ) {
                 MeasureTelemetryCard(
                     points = measurePoints,
@@ -342,19 +460,41 @@ fun LiveMapScreen(
             }
         }
 
-        // RIGHT-EDGE FLOATING MAP CONTROLS
+        if (showLayersPopover) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { showLayersPopover = false }
+            )
+        }
+
+        // RIGHT-EDGE FLOATING MAP CAPSULES
         Row(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 16.dp),
+                .padding(end = 16.dp, bottom = 52.dp),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            AnimatedVisibility(visible = showLayersPopover, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(
+                visible = showLayersPopover,
+                enter = fadeIn(tween(180)) + scaleIn(
+                    initialScale = 0.92f,
+                    transformOrigin = TransformOrigin(1f, 0.85f),
+                    animationSpec = spring(stiffness = Spring.StiffnessMedium)
+                ),
+                exit = fadeOut(tween(140)) + scaleOut(
+                    targetScale = 0.92f,
+                    transformOrigin = TransformOrigin(1f, 0.85f)
+                )
+            ) {
                 Surface(
                     modifier = Modifier.width(214.dp),
                     shape = RoundedCornerShape(16.dp),
-                    color = SurfaceContainer,
+                    color = SurfaceContainer.copy(alpha = 0.96f),
                     border = BorderStroke(1.dp, OutlineVariantBorder)
                 ) {
                     Column(
@@ -408,13 +548,13 @@ fun LiveMapScreen(
             }
 
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Zoom +/- Pill
+                // Nav Capsule: Zoom +, Zoom -, Recenter
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = SurfaceContainer,
+                    color = SurfaceContainer.copy(alpha = 0.92f),
                     border = BorderStroke(1.dp, OutlineVariantBorder)
                 ) {
                     Column {
@@ -429,7 +569,7 @@ fun LiveMapScreen(
                                 imageVector = Icons.Outlined.Add,
                                 contentDescription = "Zoom in",
                                 tint = PrimaryWhite,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                         HorizontalDivider(
@@ -448,124 +588,152 @@ fun LiveMapScreen(
                                 imageVector = Icons.Outlined.Remove,
                                 contentDescription = "Zoom out",
                                 tint = PrimaryWhite,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                    }
-                }
-
-                // Recenter on my location
-                Surface(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("recenter_button"),
-                    shape = CircleShape,
-                    color = SurfaceContainer,
-                    border = BorderStroke(1.dp, OutlineVariantBorder),
-                    onClick = {
-                        val hasFine = ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.ACCESS_FINE_LOCATION
-                        ) == PackageManager.PERMISSION_GRANTED
-                        val hasCoarse = ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.ACCESS_COARSE_LOCATION
-                        ) == PackageManager.PERMISSION_GRANTED
-                        if (hasFine || hasCoarse) {
-                            val loc = getBestLastKnownLocation(context)
-                            if (loc != null) {
-                                onLocationObtained(loc.first, loc.second)
-                            } else {
-                                onRecenter()
-                            }
-                        } else {
-                            locationLauncher.launch(
-                                arrayOf(
-                                    Manifest.permission.ACCESS_FINE_LOCATION,
-                                    Manifest.permission.ACCESS_COARSE_LOCATION
-                                )
-                            )
-                        }
-                    }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.MyLocation,
-                            contentDescription = "Center on my location",
-                            tint = PrimaryWhite,
-                            modifier = Modifier.size(20.dp)
+                        HorizontalDivider(
+                            modifier = Modifier.width(48.dp),
+                            thickness = 1.dp,
+                            color = OutlineVariantBorder
                         )
-                    }
-                }
-
-                // Track-Up / Compass toggle
-                Surface(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("track_up_button"),
-                    shape = CircleShape,
-                    color = if (preferences.trackUpEnabled) SurfaceContainerHigh else SurfaceContainer,
-                    border = BorderStroke(
-                        1.dp,
-                        if (preferences.trackUpEnabled) SignalOrange else OutlineVariantBorder
-                    ),
-                    onClick = onToggleTrackUp
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.Explore,
-                            contentDescription = "Toggle Track-Up mode",
-                            tint = if (preferences.trackUpEnabled) SignalOrange else PrimaryWhite,
+                        Box(
                             modifier = Modifier
-                                .size(20.dp)
-                                .graphicsLayer { rotationZ = -mapBearingDeg.toFloat() }
-                        )
+                                .size(48.dp)
+                                .clickable {
+                                    val hasFine = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.ACCESS_FINE_LOCATION
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    val hasCoarse = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (hasFine || hasCoarse) {
+                                        resolveUserLocation()
+                                    } else {
+                                        locationLauncher.launch(
+                                            arrayOf(
+                                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                                Manifest.permission.ACCESS_COARSE_LOCATION
+                                            )
+                                        )
+                                    }
+                                }
+                                .testTag("recenter_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MyLocation,
+                                contentDescription = "Center on my location",
+                                tint = PrimaryWhite,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                     }
                 }
 
-                // Great-Circle Measure Ruler Tool
+                // Tools Capsule: Track-Up, Measure, Layers, PiP
+                val trackUpTint by animateColorAsState(
+                    targetValue = if (preferences.trackUpEnabled) SignalOrange else PrimaryWhite,
+                    animationSpec = tween(160),
+                    label = "track_up_tint"
+                )
+                val measureTint by animateColorAsState(
+                    targetValue = if (measureMode) SignalOrange else PrimaryWhite,
+                    animationSpec = tween(160),
+                    label = "measure_tint"
+                )
+                val layersTint by animateColorAsState(
+                    targetValue = if (showLayersPopover) SignalOrange else PrimaryWhite,
+                    animationSpec = tween(160),
+                    label = "layers_tint"
+                )
                 Surface(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("measure_tool_button"),
-                    shape = CircleShape,
-                    color = if (measureMode) SurfaceContainerHigh else SurfaceContainer,
+                    shape = RoundedCornerShape(999.dp),
+                    color = SurfaceContainer.copy(alpha = 0.92f),
                     border = BorderStroke(
                         1.dp,
-                        if (measureMode) SignalOrange else OutlineVariantBorder
-                    ),
-                    onClick = onToggleMeasureMode
+                        if (preferences.trackUpEnabled || measureMode || showLayersPopover) {
+                            SignalOrange.copy(alpha = 0.55f)
+                        } else OutlineVariantBorder
+                    )
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.Straighten,
-                            contentDescription = "Measure distance and bearing",
-                            tint = if (measureMode) SignalOrange else PrimaryWhite,
-                            modifier = Modifier.size(20.dp)
+                    Column(modifier = Modifier.animateContentSize()) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable(onClick = onToggleTrackUp)
+                                .testTag("track_up_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Explore,
+                                contentDescription = "Toggle Track-Up mode",
+                                tint = trackUpTint,
+                                modifier = Modifier
+                                    .size(19.dp)
+                                    .graphicsLayer { rotationZ = -mapBearingDeg.toFloat() }
+                            )
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier.width(48.dp),
+                            thickness = 1.dp,
+                            color = OutlineVariantBorder
                         )
-                    }
-                }
-
-                // Map Layers button
-                Surface(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("layers_button"),
-                    shape = CircleShape,
-                    color = if (showLayersPopover) SurfaceContainerHigh else SurfaceContainer,
-                    border = BorderStroke(
-                        1.dp,
-                        if (showLayersPopover) PrimaryWhite else OutlineVariantBorder
-                    ),
-                    onClick = { showLayersPopover = !showLayersPopover }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.Layers,
-                            contentDescription = "Toggle map layers",
-                            tint = PrimaryWhite,
-                            modifier = Modifier.size(20.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable(onClick = onToggleMeasureMode)
+                                .testTag("measure_tool_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Straighten,
+                                contentDescription = "Measure distance and bearing",
+                                tint = measureTint,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier.width(48.dp),
+                            thickness = 1.dp,
+                            color = OutlineVariantBorder
                         )
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable { showLayersPopover = !showLayersPopover }
+                                .testTag("layers_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Layers,
+                                contentDescription = "Toggle map layers",
+                                tint = layersTint,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                        if (selectedAircraft != null) {
+                            HorizontalDivider(
+                                modifier = Modifier.width(48.dp),
+                                thickness = 1.dp,
+                                color = OutlineVariantBorder
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clickable(onClick = onEnterPip)
+                                    .testTag("pip_mode_button"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.PictureInPictureAlt,
+                                    contentDescription = "Picture in picture",
+                                    tint = PrimaryWhite,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -581,8 +749,8 @@ fun LiveMapScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             selectedMapAirport?.let { airport ->
-                val nearbyCount = aircraftList.count {
-                    UnitFormatters.distanceNauticalMiles(airport.latitude, airport.longitude, it.latitude, it.longitude) <= 35.0
+                val nearbyCount = remember(aircraftList, airport.iata) {
+                    UnitFormatters.countWithinNm(airport.latitude, airport.longitude, aircraftList, 35.0)
                 }
                 MapAirportQuickCard(
                     airport = airport,
@@ -599,8 +767,8 @@ fun LiveMapScreen(
 
         AnimatedVisibility(
             visible = selectedAircraft != null && selectedMapAirport == null,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
+            enter = slideInVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(tween(200)),
+            exit = slideOutVertically { it } + fadeOut(tween(150)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -611,7 +779,10 @@ fun LiveMapScreen(
                     metadata = selectedAircraftMetadata,
                     preferences = preferences,
                     isCollapsed = isSummaryCollapsed,
+                    isFollowing = isFollowingSelected,
                     onToggleCollapsed = onToggleSummaryCollapsed,
+                    onToggleFollow = { onToggleFollowSelected(ac) },
+                    onDismiss = { onSelectAircraftIcao(null) },
                     onInspectClick = { onInspectAircraft(ac.icao24) }
                 )
             }
@@ -675,7 +846,7 @@ private fun MeasureTelemetryCard(
             }
             IconButton(
                 onClick = onClear,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
@@ -757,8 +928,8 @@ private fun MapAirportQuickCard(
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(onClick = onToggleSave, modifier = Modifier.size(36.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                    IconButton(onClick = onToggleSave, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                             contentDescription = "Save airport",
@@ -766,7 +937,7 @@ private fun MapAirportQuickCard(
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
                             contentDescription = "Dismiss airport card",
@@ -842,6 +1013,50 @@ fun FlightCategoryPill(category: String) {
 }
 
 @Composable
+private fun CompactLiveBadge(
+    feedStatus: FeedStatus,
+    isFollowing: Boolean,
+    onRefreshClick: () -> Unit
+) {
+    val label = when (feedStatus) {
+        is FeedStatus.Live -> if (isFollowing) "FOLLOW" else "${feedStatus.aircraftCount} LIVE"
+        is FeedStatus.Loading -> "SYNC"
+        is FeedStatus.RateLimited -> "${feedStatus.retryAfterSec}s"
+        is FeedStatus.OfflineCached -> "${feedStatus.cachedCount} CACHED"
+        is FeedStatus.Error -> "RETRY"
+    }
+    val dotColor = when {
+        isFollowing || feedStatus is FeedStatus.Live -> SignalOrange
+        feedStatus is FeedStatus.Error -> SignalOrange
+        else -> OutlineSilver
+    }
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = SurfaceContainerHigh,
+        border = BorderStroke(1.dp, OutlineVariantBorder),
+        onClick = onRefreshClick
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Text(
+                text = label,
+                style = SkyTraceMonoStyles.MonoSmall,
+                color = PrimaryWhite
+            )
+        }
+    }
+}
+
+@Composable
 private fun FeedStatusChip(
     feedStatus: FeedStatus,
     isFollowing: Boolean,
@@ -867,6 +1082,12 @@ private fun FeedStatusChip(
         is FeedStatus.Error -> Triple("OFFLINE · TAP TO RETRY", SignalOrange, true)
     }
 
+    val animatedDotColor by animateColorAsState(
+        targetValue = dotColor,
+        animationSpec = tween(220),
+        label = "feed_dot_color"
+    )
+
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = SurfaceContainer.copy(alpha = 0.92f),
@@ -874,7 +1095,9 @@ private fun FeedStatusChip(
         onClick = { if (showRefresh) onRefreshClick() }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier
+                .animateContentSize()
+                .padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -882,7 +1105,7 @@ private fun FeedStatusChip(
                 modifier = Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(dotColor)
+                    .background(animatedDotColor)
             )
             Text(
                 text = text,
@@ -942,7 +1165,10 @@ private fun SelectedAircraftSummaryCard(
     metadata: AircraftMetadata?,
     preferences: UserPreferences,
     isCollapsed: Boolean,
+    isFollowing: Boolean,
     onToggleCollapsed: () -> Unit,
+    onToggleFollow: () -> Unit,
+    onDismiss: () -> Unit,
     onInspectClick: () -> Unit
 ) {
     val freshness = aircraft.freshness()
@@ -951,32 +1177,95 @@ private fun SelectedAircraftSummaryCard(
         metadata?.registration,
         aircraft.originCountry
     ).joinToString(" · ")
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isCollapsed) 180f else 0f,
+        animationSpec = tween(220),
+        label = "summary_chevron"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            aircraft.isEmergencySquawk -> SignalOrange
+            isFollowing -> SignalOrange.copy(alpha = 0.6f)
+            else -> OutlineVariantBorder
+        },
+        animationSpec = tween(200),
+        label = "summary_border"
+    )
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
             .testTag("selected_aircraft_panel"),
         shape = RoundedCornerShape(16.dp),
-        color = SurfaceContainer,
-        border = BorderStroke(1.dp, if (aircraft.isEmergencySquawk) SignalOrange else OutlineVariantBorder)
+        color = SurfaceContainer.copy(alpha = 0.96f),
+        border = BorderStroke(1.dp, borderColor)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onToggleCollapsed),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Box(
                     modifier = Modifier
-                        .width(32.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(SurfaceContainerHighest)
-                )
+                        .weight(1f)
+                        .clickable(onClick = onToggleCollapsed)
+                        .padding(vertical = 4.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(28.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(SurfaceContainerHighest)
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.ExpandLess,
+                            contentDescription = if (isCollapsed) "Expand telemetry" else "Collapse telemetry",
+                            tint = OutlineSilver,
+                            modifier = Modifier
+                                .size(14.dp)
+                                .graphicsLayer { rotationZ = chevronRotation }
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onToggleFollow,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("summary_follow_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CenterFocusStrong,
+                            contentDescription = if (isFollowing) "Stop following aircraft" else "Follow aircraft",
+                            tint = if (isFollowing) SignalOrange else OnSurfaceVariantZinc,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("dismiss_selected_aircraft_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close aircraft card",
+                            tint = OnSurfaceVariantZinc,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
 
             Row(
@@ -984,38 +1273,45 @@ private fun SelectedAircraftSummaryCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        LiveSignalDot(isLive = freshness == DataFreshness.LIVE)
+                AnimatedContent(
+                    targetState = aircraft.icao24,
+                    transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(110)) },
+                    label = "selected_aircraft_identity",
+                    modifier = Modifier.weight(1f)
+                ) { _ ->
+                    Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            LiveSignalDot(isLive = freshness == DataFreshness.LIVE)
+                            Text(
+                                text = aircraft.displayCallsign,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = PrimaryWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (aircraft.isEmergencySquawk) {
+                                Box(
+                                    modifier = Modifier
+                                        .background(SignalOrange.copy(alpha = 0.2f), RoundedCornerShape(4.dp))
+                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                ) {
+                                    Text("SQ ${aircraft.squawk}", style = SkyTraceMonoStyles.MonoSmall, color = SignalOrange)
+                                }
+                            } else if (freshness != DataFreshness.LIVE) {
+                                FreshnessTag(freshness = freshness)
+                            }
+                        }
                         Text(
-                            text = aircraft.displayCallsign,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = PrimaryWhite,
+                            text = "$metaLine · ICAO ${aircraft.icao24.uppercase()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = OnSurfaceVariantZinc,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (aircraft.isEmergencySquawk) {
-                            Box(
-                                modifier = Modifier
-                                    .background(SignalOrange.copy(alpha = 0.2f), RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 5.dp, vertical = 1.dp)
-                            ) {
-                                Text("SQ ${aircraft.squawk}", style = SkyTraceMonoStyles.MonoSmall, color = SignalOrange)
-                            }
-                        } else if (freshness != DataFreshness.LIVE) {
-                            FreshnessTag(freshness = freshness)
-                        }
                     }
-                    Text(
-                        text = "$metaLine · ICAO ${aircraft.icao24.uppercase()}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = OnSurfaceVariantZinc,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
 
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1024,36 +1320,42 @@ private fun SelectedAircraftSummaryCard(
                     text = "Inspect",
                     onClick = onInspectClick,
                     trailingIcon = Icons.Outlined.ExpandLess,
-                    minHeightDp = 40,
+                    minHeightDp = 42,
                     testTag = "inspect_aircraft_button"
                 )
             }
 
-            if (!isCollapsed) {
-                HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TelemetryMiniStat(
-                        label = "ALTITUDE",
-                        value = UnitFormatters.formatAltitude(
-                            aircraft.effectiveAltitudeMeters,
-                            preferences.altitudeUnit,
-                            aircraft.onGround
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-                    TelemetryMiniStat(
-                        label = "SPEED",
-                        value = UnitFormatters.formatSpeed(aircraft.velocityMps, preferences.speedUnit),
-                        modifier = Modifier.weight(1f)
-                    )
-                    TelemetryMiniStat(
-                        label = "HEADING",
-                        value = UnitFormatters.formatHeadingShort(aircraft.trueTrackDeg),
-                        modifier = Modifier.weight(1f)
-                    )
+            AnimatedVisibility(
+                visible = !isCollapsed,
+                enter = fadeIn(tween(180)) + expandVertically(),
+                exit = fadeOut(tween(140)) + shrinkVertically()
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HorizontalDivider(thickness = 1.dp, color = OutlineVariantBorder)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TelemetryMiniStat(
+                            label = "ALTITUDE",
+                            value = UnitFormatters.formatAltitude(
+                                aircraft.effectiveAltitudeMeters,
+                                preferences.altitudeUnit,
+                                aircraft.onGround
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        TelemetryMiniStat(
+                            label = "SPEED",
+                            value = UnitFormatters.formatSpeed(aircraft.velocityMps, preferences.speedUnit),
+                            modifier = Modifier.weight(1f)
+                        )
+                        TelemetryMiniStat(
+                            label = "HEADING",
+                            value = UnitFormatters.formatHeadingShort(aircraft.trueTrackDeg),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -1097,5 +1399,38 @@ private fun getBestLastKnownLocation(context: Context): Pair<Double, Double>? {
         best?.let { it.latitude to it.longitude }
     } catch (_: Exception) {
         null
+    }
+}
+
+@SuppressLint("MissingPermission")
+private fun requestFreshLocation(context: Context, onResult: (Double, Double) -> Unit) {
+    runCatching {
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
+        val provider = when {
+            manager.isProviderEnabled(LocationManager.FUSED_PROVIDER) -> LocationManager.FUSED_PROVIDER
+            manager.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+            manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+            else -> return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            manager.getCurrentLocation(provider, null as CancellationSignal?, context.mainExecutor) { loc ->
+                if (loc != null) {
+                    onResult(loc.latitude, loc.longitude)
+                }
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            manager.requestSingleUpdate(
+                provider,
+                object : LocationListener {
+                    override fun onLocationChanged(location: android.location.Location) {
+                        onResult(location.latitude, location.longitude)
+                    }
+                    @Deprecated("Deprecated in Java")
+                    override fun onStatusChanged(p: String?, status: Int, extras: Bundle?) {}
+                },
+                Looper.getMainLooper()
+            )
+        }
     }
 }

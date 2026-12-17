@@ -57,7 +57,7 @@ interface OpenSkyApiService {
                 .readTimeout(20, TimeUnit.SECONDS)
                 .addInterceptor { chain ->
                     val request = chain.request().newBuilder()
-                        .header("User-Agent", "SkyTrace-Android/2.4")
+                        .header("User-Agent", "FlightTracker-Android/2.5")
                         .build()
                     chain.proceed(request)
                 }

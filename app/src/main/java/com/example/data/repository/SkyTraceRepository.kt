@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import androidx.compose.runtime.Immutable
 import com.example.data.local.AircraftMetadataDao
 import com.example.data.local.AircraftMetadataEntity
 import com.example.data.local.AirportDao
@@ -41,6 +42,7 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.math.cos
 
+@Immutable
 sealed class FeedStatus {
     data object Loading : FeedStatus()
     data class Live(val aircraftCount: Int, val lastUpdatedMillis: Long) : FeedStatus()
@@ -49,6 +51,7 @@ sealed class FeedStatus {
     data class Error(val message: String) : FeedStatus()
 }
 
+@Immutable
 data class BoundingBox(
     val laMin: Double,
     val loMin: Double,
@@ -56,6 +59,7 @@ data class BoundingBox(
     val loMax: Double
 )
 
+@Immutable
 data class AirportBoardData(
     val arrivals: List<AirportFlight>,
     val departures: List<AirportFlight>,
@@ -87,7 +91,23 @@ class SkyTraceRepository(
     private val _aircraftRoutes = MutableStateFlow<Map<String, AirportFlight>>(emptyMap())
     val aircraftRoutes: StateFlow<Map<String, AirportFlight>> = _aircraftRoutes.asStateFlow()
 
+    private val _loadingEnrichmentIcaos = MutableStateFlow<Set<String>>(emptySet())
+    val loadingEnrichmentIcaos: StateFlow<Set<String>> = _loadingEnrichmentIcaos.asStateFlow()
+
+    @Volatile
     private var rateLimitUntilMillis: Long = 0L
+
+    fun getRateLimitRemainingSeconds(): Int {
+        val remain = rateLimitUntilMillis - System.currentTimeMillis()
+        return if (remain > 0L) ((remain + 999L) / 1000L).toInt() else 0
+    }
+
+    fun updateRateLimitCountdown() {
+        val remain = getRateLimitRemainingSeconds()
+        if (remain > 0) {
+            _feedStatus.value = FeedStatus.RateLimited(remain, _aircraftStates.value.isNotEmpty())
+        }
+    }
 
     val airports: Flow<List<Airport>> = airportDao.getAllAirports()
         .map { list -> list.map { it.toDomain() } }
@@ -128,20 +148,27 @@ class SkyTraceRepository(
         }
     }
 
-    suspend fun refreshStates(bounds: BoundingBox? = null) = withContext(Dispatchers.IO) {
+    suspend fun refreshStates(bounds: BoundingBox? = null, pinnedIcao24: String? = null) = withContext(Dispatchers.IO) {
         val nowMillis = System.currentTimeMillis()
         if (nowMillis < rateLimitUntilMillis) {
-            val remainSec = ((rateLimitUntilMillis - nowMillis) / 1000L).toInt().coerceAtLeast(1)
+            val remainSec = (((rateLimitUntilMillis - nowMillis) + 999L) / 1000L).toInt().coerceAtLeast(1)
             _feedStatus.value = FeedStatus.RateLimited(remainSec, _aircraftStates.value.isNotEmpty())
             return@withContext
         }
+        rateLimitUntilMillis = 0L
 
         if (_aircraftStates.value.isEmpty()) {
             _feedStatus.value = FeedStatus.Loading
         }
 
         try {
-            val response = if (bounds != null && (bounds.laMax - bounds.laMin) < 70.0 && (bounds.loMax - bounds.loMin) < 110.0) {
+            val useBoundedQuery = bounds != null &&
+                bounds.loMin < bounds.loMax &&
+                bounds.laMin < bounds.laMax &&
+                (bounds.laMax - bounds.laMin) < 65.0 &&
+                (bounds.loMax - bounds.loMin) < 100.0
+
+            val response = if (useBoundedQuery && bounds != null) {
                 apiService.getStates(
                     laMin = bounds.laMin.coerceIn(-89.9, 89.9),
                     loMin = bounds.loMin.coerceIn(-179.9, 179.9),
@@ -154,8 +181,8 @@ class SkyTraceRepository(
 
             if (response.isSuccessful) {
                 val body = response.body()?.string() ?: ""
-                val parsed = OpenSkyParser.parseStatesResponse(body)
-                    .take(1200)
+                val allParsed = OpenSkyParser.parseStatesResponse(body)
+                val parsed = prioritizeAircraftForViewport(allParsed, bounds, pinnedIcao24, limit = 1200)
 
                 _sessionTrails.update { currentTrails ->
                     val mutable = currentTrails.toMutableMap()
@@ -184,7 +211,8 @@ class SkyTraceRepository(
                 cachedAircraftDao.upsertAll(cacheSubset)
                 cachedAircraftDao.pruneOlderThan(nowMillis - 30 * 60 * 1000L)
             } else if (response.code() == 429) {
-                val retryAfter = response.headers()["X-Rate-Limit-Retry-After-Seconds"]?.toIntOrNull() ?: 60
+                val retryAfter = (response.headers()["X-Rate-Limit-Retry-After-Seconds"]?.toIntOrNull() ?: 60)
+                    .coerceIn(5, 300)
                 rateLimitUntilMillis = nowMillis + retryAfter * 1000L
                 loadCachedFallback("Rate limited by OpenSky (retry in ${retryAfter}s)")
                 _feedStatus.value = FeedStatus.RateLimited(retryAfter, _aircraftStates.value.isNotEmpty())
@@ -194,6 +222,32 @@ class SkyTraceRepository(
         } catch (e: Exception) {
             loadCachedFallback(e.localizedMessage ?: "Network unavailable")
         }
+    }
+
+    private fun prioritizeAircraftForViewport(
+        list: List<AircraftState>,
+        bounds: BoundingBox?,
+        pinnedIcao24: String?,
+        limit: Int
+    ): List<AircraftState> {
+        if (list.size <= limit) return list
+        val centerLat = bounds?.let { (it.laMin + it.laMax) * 0.5 } ?: 51.35
+        val centerLon = bounds?.let {
+            if (it.loMin <= it.loMax) (it.loMin + it.loMax) * 0.5 else it.loMin
+        } ?: 0.25
+        val pinned = pinnedIcao24?.lowercase()
+
+        return list.sortedWith(
+            compareBy<AircraftState>(
+                { it.icao24.lowercase() != pinned },
+                { it.onGround },
+                {
+                    val dLat = it.latitude - centerLat
+                    val dLon = (((it.longitude - centerLon) + 540.0) % 360.0) - 180.0
+                    dLat * dLat + dLon * dLon
+                }
+            )
+        ).take(limit)
     }
 
     private suspend fun loadCachedFallback(reason: String) {
@@ -237,6 +291,7 @@ class SkyTraceRepository(
         if (cached != null && now - cached.fetchedAtMillis < 7L * 24L * 3600L * 1000L) {
             return@withContext
         }
+        _loadingEnrichmentIcaos.update { it + key }
         try {
             coroutineScope {
                 val hexDeferred = async {
@@ -269,15 +324,17 @@ class SkyTraceRepository(
             }
         } catch (_: Exception) {
             // Leave metadata absent if network fails
+        } finally {
+            _loadingEnrichmentIcaos.update { it - key }
         }
     }
 
-    suspend fun fetchMetar(airportIcao: String) = withContext(Dispatchers.IO) {
+    suspend fun fetchMetar(airportIcao: String, forceRefresh: Boolean = false) = withContext(Dispatchers.IO) {
         val icao = airportIcao.trim().uppercase()
         if (icao.length < 3) return@withContext
         val now = System.currentTimeMillis()
         val existing = metarDao.getByIcao(icao)
-        if (existing != null && now - existing.fetchedAtMillis < 15L * 60L * 1000L) {
+        if (!forceRefresh && existing != null && now - existing.fetchedAtMillis < 15L * 60L * 1000L) {
             return@withContext
         }
         try {
@@ -293,11 +350,11 @@ class SkyTraceRepository(
         }
     }
 
-    suspend fun fetchAirportBoard(airportIcao: String) = withContext(Dispatchers.IO) {
+    suspend fun fetchAirportBoard(airportIcao: String, forceRefresh: Boolean = false) = withContext(Dispatchers.IO) {
         val icao = airportIcao.trim().uppercase()
         val nowMillis = System.currentTimeMillis()
         val existing = _airportBoards.value[icao]
-        if (existing != null && nowMillis - existing.fetchedAtMillis < 10L * 60L * 1000L) {
+        if (!forceRefresh && existing != null && nowMillis - existing.fetchedAtMillis < 10L * 60L * 1000L) {
             return@withContext
         }
         try {
@@ -323,15 +380,17 @@ class SkyTraceRepository(
                 val arrivals = arrDeferred.await().take(20)
                 val departures = depDeferred.await().take(20)
                 val note = if (arrivals.isEmpty() && departures.isEmpty()) {
-                    "No OpenSky flight-log entries returned for the last 36h window."
+                    "OpenSky flight-log archive returned no entries for the 36h window; live ADS-B traffic is shown below."
                 } else null
                 _airportBoards.update {
                     it + (icao to AirportBoardData(arrivals, departures, nowMillis, note))
                 }
             }
         } catch (_: Exception) {
-            _airportBoards.update {
-                it + (icao to AirportBoardData(emptyList(), emptyList(), nowMillis, "Flight board unavailable offline."))
+            if (existing == null || (existing.arrivals.isEmpty() && existing.departures.isEmpty())) {
+                _airportBoards.update {
+                    it + (icao to AirportBoardData(emptyList(), emptyList(), nowMillis, "Flight-log archive unavailable offline; live ADS-B shown when available."))
+                }
             }
         }
     }

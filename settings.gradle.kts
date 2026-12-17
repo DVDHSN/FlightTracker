@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "SkyTrace"
+rootProject.name = "FlightTracker"
 
 include(":app")

@@ -229,3 +229,51 @@ data class MetarCacheEntity(
         )
     }
 }
+
+@Entity(tableName = "spotted_logs")
+data class SpottedLogEntity(
+    @PrimaryKey val id: String,
+    val icao24: String,
+    val callsign: String,
+    val registration: String?,
+    val typeCode: String?,
+    val modelName: String?,
+    val operatorName: String?,
+    val originCountry: String,
+    val photoUrl: String?,
+    val distanceNm: Double,
+    val altitudeMeters: Double?,
+    val spottedAtMillis: Long
+) {
+    fun toDomain() = com.example.domain.model.SpottedAircraftLog(
+        id = id,
+        icao24 = icao24,
+        callsign = callsign,
+        registration = registration,
+        typeCode = typeCode,
+        modelName = modelName,
+        operatorName = operatorName,
+        originCountry = originCountry,
+        photoUrl = photoUrl,
+        distanceNm = distanceNm,
+        altitudeMeters = altitudeMeters,
+        spottedAtMillis = spottedAtMillis
+    )
+
+    companion object {
+        fun fromDomain(log: com.example.domain.model.SpottedAircraftLog) = SpottedLogEntity(
+            id = log.id,
+            icao24 = log.icao24.lowercase(),
+            callsign = log.callsign,
+            registration = log.registration,
+            typeCode = log.typeCode,
+            modelName = log.modelName,
+            operatorName = log.operatorName,
+            originCountry = log.originCountry,
+            photoUrl = log.photoUrl,
+            distanceNm = log.distanceNm,
+            altitudeMeters = log.altitudeMeters,
+            spottedAtMillis = log.spottedAtMillis
+        )
+    }
+}
